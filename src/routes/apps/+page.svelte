@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { page } from '$app/state';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
@@ -96,9 +96,9 @@
     }
   }
 
-  onMount(() => {
-    if (deviceStore.selected?.state === 'device') refresh();
-  });
+  // Fires on device-ready and on every device switch (serial-keyed), so this
+  // page never races the mount and always reloads for a newly-selected device.
+  onDeviceReady(() => refresh());
 
   const appModels: AppModel[] = $derived.by(() => {
     const models: AppModel[] = [];

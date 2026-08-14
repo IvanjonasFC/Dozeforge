@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::optimizer::OptimizationAction;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,7 +46,9 @@ impl ActionLog {
             .create(true)
             .append(true)
             .open(&self.path)?;
-        writeln!(file, "{}", line)?;
+        // Write the record and its newline in a single buffer so an interrupted
+        // append is less likely to leave a half-written line behind.
+        file.write_all(format!("{line}\n").as_bytes())?;
         Ok(())
     }
 
@@ -56,15 +58,33 @@ impl ActionLog {
         }
         let raw = std::fs::read_to_string(&self.path)?;
         let mut out = Vec::with_capacity(raw.lines().count());
-        for line in raw.lines() {
+        for (idx, line) in raw.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() {
                 continue;
             }
-            let entry: ActionLogEntry = serde_json::from_str(line).map_err(|e| {
-                Error::other(format!("malformed action log line: {e}"))
-            })?;
-            out.push(entry);
+            // Resilient parse: a single physical line may legitimately hold one
+            // JSON object, but an interrupted append (crash/power loss) can leave
+            // it truncated or concatenated with the next. We pull every complete
+            // object off the line and stop at the first unreadable remainder,
+            // logging it instead of failing the whole history read.
+            let mut stream =
+                serde_json::Deserializer::from_str(line).into_iter::<ActionLogEntry>();
+            loop {
+                match stream.next() {
+                    Some(Ok(entry)) => out.push(entry),
+                    Some(Err(e)) => {
+                        tracing::warn!(
+                            target: "dozeforge::action_log",
+                            line = idx + 1,
+                            error = %e,
+                            "skipping malformed action log line"
+                        );
+                        break;
+                    }
+                    None => break,
+                }
+            }
         }
         Ok(out)
     }

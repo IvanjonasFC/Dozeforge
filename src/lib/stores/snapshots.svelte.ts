@@ -24,8 +24,8 @@ class SnapshotStore {
     return meta;
   }
 
-  async rollback(serial: string, id: string, only?: string[]) {
-    const report = await api.rollbackSnapshot(serial, id, only);
+  async rollback(serial: string, id: string, only?: string[], dryRun?: boolean) {
+    const report = await api.rollbackSnapshot(serial, id, only, dryRun);
     return report;
   }
 }

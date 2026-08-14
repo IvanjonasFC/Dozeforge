@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { cache, TTL } from '$stores/cache.svelte';
@@ -166,9 +166,8 @@
     }
   }
 
-  onMount(() => {
-    if (deviceStore.selected?.state === 'device') refreshOverview();
-  });
+  // Base load on device-ready and on every device switch (modular helper).
+  onDeviceReady(() => refreshOverview());
 
   // Auto-load inventory once when user switches to inventory tab
   $effect(() => {
@@ -177,11 +176,16 @@
     }
   });
 
-  // Auto-refresh overview when switching to it
+  // Force a fresh scan when the user RETURNS to the overview tab. Guarded on a
+  // real tab transition so a device switch (handled by onDeviceReady) never
+  // double-fetches here.
+  let lastTab: Tab = 'overview';
   $effect(() => {
-    if (tab === 'overview' && deviceStore.selected) {
+    const t = tab;
+    if (t === 'overview' && t !== lastTab && deviceStore.selected) {
       refreshOverview(true);
     }
+    lastTab = t;
   });
 
   function toggle(pkg: string) {

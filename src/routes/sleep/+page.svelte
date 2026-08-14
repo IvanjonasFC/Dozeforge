@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
@@ -9,6 +8,7 @@
   import OemNote from '$components/OemNote.svelte';
   import { labelStore } from '$stores/labels.svelte';
   import { cache, TTL } from '$stores/cache.svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { i18n } from '$stores/i18n.svelte';
   import type {
     AuditReport,
@@ -46,7 +46,7 @@
   let heartbeatInterval = $state(900000);
   let error = $state<string | null>(null);
   let success = $state<string | null>(null);
-  let showAdvanced = $state(false);
+  let showAdvanced = $state(true);
   let filter = $state('');
 
   let appRestrictions = $state<Record<string, any>>({});
@@ -98,12 +98,8 @@
     }
   }
 
-  onMount(() => {
-    if (deviceStore.selected?.state === 'device') {
-      analyze();
-      loadBuckets();
-    }
-  });
+  // Load (and reload) whenever the connected device becomes ready or changes.
+  onDeviceReady(() => { analyze(); loadBuckets(); });
 
   function gotoActions(pkg: string) {
     // Open the in-place app modal instead of navigating away from the page;

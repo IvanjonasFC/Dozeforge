@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { i18n } from '$stores/i18n.svelte';
   import Skeleton from '$components/Skeleton.svelte';
   import { cache, TTL } from '$stores/cache.svelte';
@@ -234,7 +234,8 @@
     finally { ioLoading = false; }
   }
 
-  onMount(() => { if (ready) { loadProps(); loadTweaks(); loadPerf(); detectRoot(); } });
+  // Run the base loads once per device as soon as it becomes ready or changes.
+  onDeviceReady(() => { loadProps(); loadTweaks(); loadPerf(); detectRoot(); });
   $effect(() => {
     if (!ready) return;
     if ((activeTab === 'diag' || activeTab === 'props') && !props && !propsLoading) loadProps();

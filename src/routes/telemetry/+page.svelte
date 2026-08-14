@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
@@ -55,7 +56,9 @@
     streaming = false;
   }
 
-  onMount(() => { if (deviceStore.selected?.state === 'device') startStream(); });
+  // (Re)start the live stream on device-ready and on every device switch, so it
+  // always follows the currently-selected device instead of the one at mount.
+  onDeviceReady(async () => { await stopStream(); startStream(); });
   onDestroy(() => { stopStream(); });
 
   const filtered = $derived.by<ProcessRow[]>(() => {

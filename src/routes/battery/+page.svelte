@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { goto } from '$app/navigation';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
@@ -184,16 +184,8 @@
     finally { loadingDisplay = false; }
   }
 
-  // Load (and reload) whenever the connected device changes — covers the initial
-  // mount, first connection, and reconnecting over wireless debugging.
-  let lastLoadedSerial: string | null = null;
-  $effect(() => {
-    const dev = deviceStore.selected;
-    if (dev && dev.state === 'device' && dev.serial !== lastLoadedSerial) {
-      lastLoadedSerial = dev.serial;
-      fetchHealth(); fetchDisplay(); fetchDrain();
-    }
-  });
+  // Load (and reload) whenever the connected device becomes ready or changes.
+  onDeviceReady(() => { fetchHealth(); fetchDisplay(); fetchDrain(); });
 
   $effect(() => {
     if (tab === 'performance' && !perfSettings && !loadingPerf && deviceStore.selected) {

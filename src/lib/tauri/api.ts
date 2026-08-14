@@ -117,8 +117,8 @@ export const api = {
 
   listSnapshots: () => call<SnapshotMeta[]>('list_snapshots'),
 
-  rollbackSnapshot: (serial: string, snapshotId: string, only?: string[]) =>
-    call<RollbackReport>('rollback_snapshot', { serial, snapshotId, only }),
+  rollbackSnapshot: (serial: string, snapshotId: string, only?: string[], dryRun?: boolean) =>
+    call<RollbackReport>('rollback_snapshot', { serial, snapshotId, only, dryRun }),
 
   exportShellScript: (actions: OptimizationAction[], deviceLabel: string) =>
     call<string>('export_shell_script', { actions, deviceLabel }),

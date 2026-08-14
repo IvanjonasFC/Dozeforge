@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { i18n } from '$stores/i18n.svelte';
   import Skeleton from '$components/Skeleton.svelte';
 
@@ -33,9 +33,9 @@
     }
   }
 
-  onMount(() => {
-    if (deviceStore.selected?.state === 'device') loadDir(cwd);
-  });
+  // Reactively (re)load on device-ready or device change. Folder navigation
+  // (which touches cwd, not the serial) never retriggers this.
+  onDeviceReady(() => loadDir(cwd));
 
   function goUp() {
     // Remove trailing slash, split and pop

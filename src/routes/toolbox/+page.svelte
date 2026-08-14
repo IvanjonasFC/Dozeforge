@@ -12,6 +12,10 @@
   let keepDataOpt = $state(true);
   let extractPkg = $state('');
 
+  // Send arbitrary text to the phone's focused field.
+  let sendText = $state('');
+  let sendBusy = $state(false);
+
   const ready = $derived(deviceStore.selected?.state === 'device');
 
   async function rebootDevice(mode: string) {
@@ -50,17 +54,6 @@
       actionLoading = true; actionSuccess = null; actionError = null;
       await api.captureScreenshot(deviceStore.selected.serial, savePath);
       actionSuccess = i18n.t('Screenshot saved to {{path}}', { path: savePath });
-    } catch (e) { actionError = (e as DozeForgeError).message; }
-    finally { actionLoading = false; }
-  }
-
-  // F11 — immersive mode / hide system bars.
-  async function immersive(mode: 'full' | 'status' | 'navigation' | 'off') {
-    if (!deviceStore.selected) return;
-    actionLoading = true; actionError = null; actionSuccess = null;
-    try {
-      await api.setImmersiveMode(deviceStore.selected.serial, mode);
-      actionSuccess = mode === 'off' ? i18n.t('Immersive mode disabled.') : i18n.t('Immersive mode applied.');
     } catch (e) { actionError = (e as DozeForgeError).message; }
     finally { actionLoading = false; }
   }
@@ -119,12 +112,25 @@
     } catch (e) { actionError = (e as DozeForgeError).message; }
     finally { actionLoading = false; }
   }
+
+  // Type text into the focused field on the phone (via `input text`).
+  async function sendTextToDevice() {
+    if (!deviceStore.selected || !sendText) return;
+    sendBusy = true; actionError = null; actionSuccess = null;
+    try {
+      const escaped = sendText.replace(/(["\\$`])/g, '\\$1').replace(/ /g, '%s');
+      await api.runShell(deviceStore.selected.serial, `input text "${escaped}"`);
+      actionSuccess = i18n.t('Text sent to device.');
+      sendText = '';
+    } catch (e) { actionError = (e as DozeForgeError).message; }
+    finally { sendBusy = false; }
+  }
 </script>
 
 <header class="page-head">
   <div>
     <h1>{i18n.t('Toolbox')}</h1>
-    <p class="muted">{i18n.t('Power-user device actions: reboot, mirroring, APK install/extract, immersive mode.')}</p>
+    <p class="muted">{i18n.t('Power-user device actions: reboot, mirroring, APK install/extract.')}</p>
   </div>
 </header>
 
@@ -150,16 +156,9 @@
         <button class="btn outline" onclick={takeScreenshotToPc} disabled={actionLoading}>{i18n.t('Screenshot to PC')}</button>
         <button class="btn outline" onclick={sideloadApk} disabled={actionLoading}>{i18n.t('Sideload APK')}</button>
       </div>
-    </div>
-
-    <div class="card">
-      <h3>{i18n.t('Immersive Mode')}</h3>
-      <p class="muted small">{i18n.t('Hide the status and/or navigation bars system-wide (policy_control).')}</p>
-      <div class="stack" style="margin-top: 0.85rem;">
-        <button class="btn outline" onclick={() => immersive('full')} disabled={actionLoading}>{i18n.t('Hide both bars')}</button>
-        <button class="btn outline" onclick={() => immersive('status')} disabled={actionLoading}>{i18n.t('Hide status bar')}</button>
-        <button class="btn outline" onclick={() => immersive('navigation')} disabled={actionLoading}>{i18n.t('Hide nav bar')}</button>
-        <button class="primary" onclick={() => immersive('off')} disabled={actionLoading}>{i18n.t('Restore bars')}</button>
+      <div class="extract-row">
+        <input bind:value={sendText} placeholder={i18n.t('Type text on the phone…')} spellcheck="false" autocomplete="off" />
+        <button class="btn outline" onclick={sendTextToDevice} disabled={sendBusy || !sendText}>{sendBusy ? i18n.t('Sending…') : i18n.t('Send text')}</button>
       </div>
     </div>
 

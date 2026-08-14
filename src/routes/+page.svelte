@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { snapshotStore } from '$stores/snapshots.svelte';
@@ -67,13 +67,10 @@
     refresh();
   }
 
-  onMount(() => {
-    if (deviceStore.selected?.state === 'device') refresh();
-  });
-
-  $effect(() => {
-    if (deviceStore.selected?.state === 'device' && !loadedAt) refresh();
-  });
+  // Fires on device-ready and on every device switch (serial-keyed). Replaces
+  // the old onMount + `!loadedAt`-guarded $effect, which never reloaded when
+  // switching to a second device.
+  onDeviceReady(() => refresh());
 
   function fmtAge(d: Date | null): string {
     if (!d) return '';
@@ -458,7 +455,7 @@
   .action-card {
     display: flex; gap: 1rem; padding: 1.15rem 1.25rem;
     background: var(--bg-1); border: 1px solid var(--border);
-    border-radius: var(--radius-lg); text-align: left;
+    border-radius: var(--radius-lg); text-align: left; white-space: normal;
     cursor: pointer; transition: all var(--t-fast);
     width: 100%; min-width: 0;
     color: inherit; font-family: inherit;

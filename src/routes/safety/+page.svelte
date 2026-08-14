@@ -26,7 +26,10 @@
 
   // Rollback UI state
   let rollbackReport = $state<RollbackReport | null>(null);
-  let rollbackBusy = $state<string | null>(null);
+  let rollbackBusy = $state<string | null>(null);   // snapshot id being applied
+  let previewReport = $state<RollbackReport | null>(null);
+  let previewId = $state<string | null>(null);
+  let previewBusy = $state<string | null>(null);    // snapshot id being previewed
 
   const serial = $derived(deviceStore.selected?.serial ?? null);
   const ready = $derived(deviceStore.selected?.state === 'device');
@@ -63,13 +66,32 @@
     }
   }
 
-  async function rollback(id: string) {
+  // Step 1 — dry-run: build the exact plan without touching the device.
+  async function previewRestore(id: string) {
     if (!serial) return;
-    if (!confirm(i18n.t('Restore this snapshot? It reverts the changes captured at that point.'))) return;
-    rollbackBusy = id; rollbackReport = null; error = null;
+    previewBusy = id; previewReport = null; rollbackReport = null; error = null;
     try {
-      rollbackReport = await snapshotStore.rollback(serial, id);
+      previewReport = await snapshotStore.rollback(serial, id, undefined, true);
+      previewId = id;
+    } catch (e) {
+      error = (e as DozeForgeError).message;
+    } finally {
+      previewBusy = null;
+    }
+  }
+
+  function cancelPreview() { previewReport = null; previewId = null; }
+
+  // Step 2 — apply the previewed plan, then re-verify.
+  async function confirmRestore() {
+    if (!serial || !previewId) return;
+    const id = previewId;
+    rollbackBusy = id; error = null;
+    try {
+      rollbackReport = await snapshotStore.rollback(serial, id, undefined, false);
+      previewReport = null; previewId = null;
       cache.invalidateAll();
+      await snapshotStore.refresh();
     } catch (e) {
       error = (e as DozeForgeError).message;
     } finally {
@@ -148,13 +170,69 @@
   {/if}
 
   <h3 class="sec">{i18n.t('Snapshots & rollback')}</h3>
-  {#if rollbackReport}
-    <div class="card">
-      <p><span class="badge ok">{rollbackReport.applied} {i18n.t('restored')}</span>
-        {#if rollbackReport.failed.length > 0}<span class="badge critical">{rollbackReport.failed.length} {i18n.t('failed')}</span>{/if}
-      </p>
+
+  {#if previewReport}
+    <div class="card preview-restore">
+      <div class="preview-head">
+        <h3>{i18n.t('Restore preview')}</h3>
+        <span class="badge">{i18n.t('{{count}} commands', { count: previewReport.plan.length })}</span>
+      </div>
+      <p class="muted small">{i18n.t('Nothing has changed yet. This is exactly what the restore will run and the state each app returns to:')}</p>
+      {#if previewReport.plan.length === 0}
+        <p class="muted">{i18n.t('This snapshot has no reversible changes recorded.')}</p>
+      {:else}
+        <ul class="plan-list">
+          {#each previewReport.plan as p (p.command)}
+            <li class="plan-row">
+              <span class="mono">{p.target}</span>
+              <span class="arrow">→</span>
+              <span class="mono expected">{p.expected}</span>
+            </li>
+          {/each}
+        </ul>
+        <details class="raw">
+          <summary>{i18n.t('Show raw commands')}</summary>
+          <pre class="mono">{previewReport.commands.join('\n')}</pre>
+        </details>
+      {/if}
+      <div class="preview-actions">
+        <button class="primary" onclick={confirmRestore} disabled={rollbackBusy !== null || previewReport.plan.length === 0}>
+          {rollbackBusy ? i18n.t('Restoring…') : i18n.t('Confirm restore')}
+        </button>
+        <button class="ghost" onclick={cancelPreview} disabled={rollbackBusy !== null}>{i18n.t('Cancel')}</button>
+      </div>
     </div>
   {/if}
+
+  {#if rollbackReport}
+    <div class="card">
+      <p class="result-badges">
+        <span class="badge ok">{rollbackReport.applied} {i18n.t('restored')}</span>
+        {#if rollbackReport.failed.length > 0}<span class="badge critical">{rollbackReport.failed.length} {i18n.t('failed')}</span>{/if}
+        {#if rollbackReport.verified.length > 0}
+          <span class="sep">·</span>
+          <span class="muted small">{i18n.t('Verified:')}</span>
+          <span class="badge ok">{rollbackReport.verify_ok} {i18n.t('OK')}</span>
+          {#if rollbackReport.verify_mismatch > 0}<span class="badge critical">{rollbackReport.verify_mismatch} {i18n.t('mismatch')}</span>{/if}
+        {/if}
+      </p>
+      {#if rollbackReport.verify_mismatch > 0}
+        <p class="muted small">{i18n.t('These targets did not read back as expected after restore:')}</p>
+        <ul class="plan-list">
+          {#each rollbackReport.verified.filter(v => !v.ok) as v (v.target)}
+            <li class="plan-row mismatch">
+              <span class="mono">{v.target}</span>
+              <span class="arrow">→</span>
+              <span class="mono">{i18n.t('want')} {v.expected}, {i18n.t('got')} {v.actual ?? '—'}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else if rollbackReport.verified.length > 0}
+        <p class="muted small">{i18n.t('All restored values were read back and confirmed on the device.')}</p>
+      {/if}
+    </div>
+  {/if}
+
   <div class="card snap-card">
     {#if snapshotStore.loading}
       <p class="muted">{i18n.t('Loading…')}</p>
@@ -172,13 +250,13 @@
         </thead>
         <tbody>
           {#each snapshotStore.list as s (s.id)}
-            <tr>
+            <tr class:active-preview={previewId === s.id}>
               <td>{formatTimestamp(s.created_at)}</td>
               <td>{s.label ?? i18n.t('Auto snapshot')}</td>
               <td class="mono">{s.packages}</td>
               <td class="right">
-                <button class="ghost small" onclick={() => rollback(s.id)} disabled={rollbackBusy === s.id}>
-                  {rollbackBusy === s.id ? i18n.t('Restoring…') : i18n.t('Undo')}
+                <button class="ghost small" onclick={() => previewRestore(s.id)} disabled={previewBusy === s.id || rollbackBusy !== null}>
+                  {previewBusy === s.id ? i18n.t('Loading…') : i18n.t('Preview restore')}
                 </button>
               </td>
             </tr>
@@ -194,6 +272,7 @@
   .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
   .preset {
     text-align: left;
+    white-space: normal;
     background: var(--bg-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -226,4 +305,20 @@
   .snap-card { padding: 0.5rem 0.5rem; }
   .right { text-align: right; }
   button.small { padding: 0.35rem 0.8rem; font-size: 12.5px; }
+
+  .preview-restore { margin-bottom: 1rem; border-color: var(--accent); }
+  .preview-restore .preview-head { margin-bottom: 0.35rem; }
+  .plan-list { list-style: none; margin: 0.6rem 0 0; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .plan-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.7rem; font-size: 12.5px; border-bottom: 1px solid var(--border); }
+  .plan-row:last-child { border-bottom: none; }
+  .plan-row .arrow { color: var(--fg-3); }
+  .plan-row .expected { color: var(--good); }
+  .plan-row.mismatch .mono { color: var(--bad); }
+  .raw { margin-top: 0.6rem; }
+  .raw summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
+  .raw pre { margin: 0.5rem 0 0; padding: 0.6rem 0.8rem; background: var(--bg-1); border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
+  .preview-actions { display: flex; gap: 0.6rem; margin-top: 0.9rem; }
+  .result-badges { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0; }
+  .result-badges .sep { color: var(--fg-3); }
+  tr.active-preview { background: var(--accent-soft); }
 </style>

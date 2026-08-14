@@ -45,7 +45,7 @@ use crate::heuristics::bloatware_recommendation::{
 };
 use crate::heuristics::sleep_score::{SleepScore, SleepScoreCalc};
 use crate::ipc::streams;
-use crate::snapshot::rollback::{Rollback, RollbackReport};
+use crate::snapshot::rollback::{Rollback, RollbackMode, RollbackReport};
 use crate::snapshot::store::SnapshotMeta;
 use crate::state::AppState;
 
@@ -394,12 +394,14 @@ pub async fn rollback_snapshot(
     serial: String,
     snapshot_id: String,
     only: Option<Vec<String>>,
+    dry_run: Option<bool>,
 ) -> std::result::Result<RollbackReport, IpcError> {
     let serial = checked_serial(&serial)?;
     let snapshot = state.snapshot_store.load(&snapshot_id).map_err(IpcError::from)?;
     let only_pkgs: Option<Vec<PackageName>> = only.map(|v| v.into_iter().map(PackageName).collect());
+    let mode = if dry_run.unwrap_or(false) { RollbackMode::DryRun } else { RollbackMode::Apply };
     let rb = Rollback { client: &state.adb, serial: &serial };
-    rb.execute(&snapshot, only_pkgs.as_deref()).await.map_err(Into::into)
+    rb.run(&snapshot, only_pkgs.as_deref(), mode).await.map_err(Into::into)
 }
 
 #[tauri::command]

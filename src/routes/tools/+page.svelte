@@ -44,11 +44,6 @@
   let consoleBusy = $state(false);
   let consoleHistory = $state<{ cmd: string; out: string; err: boolean }[]>([]);
 
-  // F13 — send text to the device.
-  let sendText = $state('');
-  let sendBusy = $state(false);
-
-
   // Bugreport
   let bugreportText = $state<string | null>(null);
   let bugreportLoading = $state(false);
@@ -222,18 +217,6 @@
     }
   }
 
-  // F13 — type text on the device via `input text`.
-  async function sendTextToDevice() {
-    if (!deviceStore.selected || !sendText) return;
-    sendBusy = true;
-    try {
-      const escaped = sendText.replace(/(["\\$`])/g, '\\$1').replace(/ /g, '%s');
-      await api.runShell(deviceStore.selected.serial, `input text "${escaped}"`);
-      sendText = '';
-    } catch (e) { actionError = (e as DozeForgeError).message; }
-    finally { sendBusy = false; }
-  }
-
 </script>
 
 <header class="page-head">
@@ -392,16 +375,6 @@
         </button>
       </div>
     </div>
-    <div class="card" style="margin-top:1rem;">
-      <h3>{i18n.t('Send text to device')}</h3>
-      <p class="muted small">{i18n.t('Types the text into the focused field on the phone (via input text).')}</p>
-      <div style="display:flex; gap:0.5rem; margin-top:0.75rem;">
-        <input bind:value={sendText} placeholder={i18n.t('Text to type on the phone…')} style="flex:1;" />
-        <button class="primary" onclick={sendTextToDevice} disabled={sendBusy || !sendText}>
-          {sendBusy ? i18n.t('Sending…') : i18n.t('Send')}
-        </button>
-      </div>
-    </div>
   {/if}
 </div>
 
@@ -418,7 +391,6 @@
   .tabs button:hover { color: var(--fg-0); }
   .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
   
-  .p-card { min-height: 400px; }
   .two-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   
   .log-line { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; word-break: break-all; margin-bottom: 2px; color: var(--fg-1); }

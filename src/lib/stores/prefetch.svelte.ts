@@ -51,11 +51,14 @@ async function run(serial: string): Promise<void> {
     for (const [key, ttl, fetcher] of tasks) {
       if (target !== serial) break; // device changed → abort this run
       try {
-        await cache.getOrFetch(key, ttl, fetcher);
+        // background:true → each task waits for the ADB channel to be idle
+        // (via the priority gate) so it never competes with the user's own
+        // fetches. The user's active view always wins the transport.
+        await cache.getOrFetch(key, ttl, fetcher, { background: true });
       } catch {
         /* best-effort: the page will fetch/retry on its own if needed */
       }
-      await pause(); // yield so the current view and input stay responsive
+      await pause(); // small extra spacing even when the channel is idle
     }
   } finally {
     running = false;
@@ -64,7 +67,10 @@ async function run(serial: string): Promise<void> {
   }
 }
 
-/** Gap between background requests — keeps the single ADB transport uncongested. */
-function pause(ms = 500): Promise<void> {
+/**
+ * Small gap between background requests. The priority gate already yields to
+ * foreground work, so this only adds gentle spacing when the channel is idle.
+ */
+function pause(ms = 250): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { deviceStore } from '$stores/device.svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { i18n } from '$stores/i18n.svelte';
@@ -88,8 +88,8 @@
     if (!dev || dev.state !== 'device') return;
     try { props = await cache.getOrFetch('props:' + dev.serial, TTL.medium, () => api.getSystemProperties(dev!.serial)); } catch { /* offline/bootloader: fall back to the device list */ }
   }
-  onMount(loadProps);
-  $effect(() => { if (dev?.state === 'device' && !props) loadProps(); });
+  // Load device identity on ready and on every device switch.
+  onDeviceReady(() => loadProps());
 
   const model = $derived(props?.['ro.product.model'] ?? dev?.model ?? null);
   const maker = $derived((props?.['ro.product.manufacturer'] ?? dev?.manufacturer ?? '').toLowerCase());

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { api, DozeForgeError } from '$tauri/api';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { deviceStore } from '$stores/device.svelte';
   import { cache, TTL } from '$stores/cache.svelte';
   import { labelStore } from '$stores/labels.svelte';
@@ -24,13 +24,20 @@
 
   const ready = $derived(deviceStore.selected?.state === 'device');
 
-  onMount(() => { if (ready) loadApps(); });
-  $effect(() => { if (ready && packages.length === 0 && !loadingApps) loadApps(); });
+  // Fires on device-ready and on every device switch (serial-keyed). Replaces
+  // the old onMount + `packages.length === 0`-guarded $effect, which never
+  // reloaded the app list when switching to a second device.
+  onDeviceReady(() => loadApps());
 
   async function loadApps() {
     if (!deviceStore.selected) return;
     const serial = deviceStore.selected.serial;
-    loadingApps = cache.peek('packages:' + serial) === null; // skeleton only if nothing cached
+    // Re-seed from THIS device's cache so a switch never shows the previous
+    // device's list. Instant if warmed by the background prefetch; empty +
+    // skeleton otherwise.
+    const seed = cache.peek<InstalledPackage[]>('packages:' + serial);
+    packages = seed ? seed.filter((p) => !p.is_system) : [];
+    loadingApps = seed === null; // skeleton only if nothing cached
     error = null;
     try {
       const pkgs = await cache.getOrFetch('packages:' + serial, TTL.medium, () => api.listPackages(serial));

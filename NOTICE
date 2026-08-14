@@ -35,6 +35,15 @@ Fonts (Inter, Geist, Space Grotesk, JetBrains Mono)
     https://openfontlicense.org
 
 ================================================================================
+Phosphor Icons — https://phosphoricons.com
+    Copyright (c) 2023 Phosphor Icons.
+    Licensed under the MIT License.
+
+    The sidebar / UI navigation icons use the Phosphor "Bold" weight, inlined as
+    SVG path data in the app source (src/routes/+layout.svelte). No runtime
+    dependency is added.
+
+================================================================================
 Universal Android Debloater Next Generation (UAD-NG) — package database
     https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation
     Licensed under the GNU General Public License v3.0 (GPL-3.0).

@@ -164,10 +164,30 @@ export interface SnapshotMeta {
   label: string | null;
 }
 
+export type RollbackMode = 'dry_run' | 'apply';
+
+export interface PlannedItem {
+  target: string;
+  expected: string;
+  command: string;
+}
+
+export interface VerifyItem {
+  target: string;
+  expected: string;
+  actual: string | null;
+  ok: boolean;
+}
+
 export interface RollbackReport {
+  mode: RollbackMode;
   commands: string[];
+  plan: PlannedItem[];
   applied: number;
   failed: Array<[string, string]>;
+  verified: VerifyItem[];
+  verify_ok: number;
+  verify_mismatch: number;
 }
 
 export interface AuditReport {

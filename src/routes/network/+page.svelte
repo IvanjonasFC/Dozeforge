@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { cache, TTL } from '$stores/cache.svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { i18n } from '$stores/i18n.svelte';
   import Skeleton from '$components/Skeleton.svelte';
   import type {
@@ -60,9 +60,8 @@
     }
   }
 
-  onMount(() => {
-    if (deviceStore.selected?.state === 'device') refresh();
-  });
+  // Reactively (re)load whenever the device becomes ready or changes.
+  onDeviceReady(() => refresh());
 
   async function applyDns() {
     if (!deviceStore.selected) return;
@@ -317,7 +316,7 @@
   .form-grid { display: grid; gap: 1rem; }
   .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-sm); color: var(--fg-2); }
   .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-top: 0.85rem; }
-  .preset-card { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.7rem; text-align: left; cursor: pointer; transition: border-color var(--t-fast); }
+  .preset-card { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.7rem; text-align: left; white-space: normal; cursor: pointer; transition: border-color var(--t-fast); }
   .preset-card:hover { border-color: var(--accent); }
   .preset-label { font-weight: 600; color: var(--fg-0); font-size: var(--font-size-sm); }
   .preset-host { font-size: var(--font-size-xs); color: var(--fg-2); word-break: break-all; }

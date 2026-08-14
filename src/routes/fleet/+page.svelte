@@ -58,6 +58,24 @@
     runBulk('shell', (serial) => api.runShell(serial, shellCmd.trim()));
   }
 
+  // Apply a saved .dozeprofile (exported from one device) to every selected
+  // device — debloat one phone, then replicate the exact selection across many.
+  async function applyProfileFileAll() {
+    if (selected.size === 0) return;
+    try {
+      const { open } = await import('@tauri-apps/plugin-dialog');
+      const { readTextFile } = await import('@tauri-apps/plugin-fs');
+      const sel = await open({ filters: [{ name: 'Doze Profile', extensions: ['dozeprofile'] }] });
+      if (!sel || Array.isArray(sel)) return;
+      const profileData = JSON.parse(await readTextFile(sel));
+      const n = profileData.disabled_packages?.length ?? 0;
+      if (!confirm(i18n.t('Apply saved profile ({{n}} disabled apps) to {{d}} device(s)? A snapshot is saved on each first.', { n, d: selected.size }))) return;
+      runBulk('profileFile', (serial) => api.importNativeProfile(serial, profileData));
+    } catch (e) {
+      results = [{ serial: '—', ok: false, message: (e as DozeForgeError).message }];
+    }
+  }
+
   function shortSerial(s: string): string { return s.length > 22 ? s.slice(0, 20) + '…' : s; }
 </script>
 
@@ -104,6 +122,14 @@
       </select>
       <button class="primary" style="margin-top:0.85rem; width:100%;" onclick={applyProfileAll} disabled={busy || selected.size === 0}>
         {busy && action === 'profile' ? i18n.t('Applying…') : i18n.t('Apply to selected')}
+      </button>
+    </div>
+
+    <div class="card">
+      <h4>{i18n.t('Apply saved profile')}</h4>
+      <p class="muted small">{i18n.t('Replicate a .dozeprofile (exported from App Manager) across every selected device.')}</p>
+      <button class="btn outline" style="margin-top:0.85rem; width:100%;" onclick={applyProfileFileAll} disabled={busy || selected.size === 0}>
+        {busy && action === 'profileFile' ? i18n.t('Applying…') : i18n.t('Load & apply .dozeprofile')}
       </button>
     </div>
 

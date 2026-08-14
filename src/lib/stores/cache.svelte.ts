@@ -13,6 +13,8 @@
  * user opens a page within the TTL window, data renders instantly.
  */
 
+import { adbGate } from './adbGate.svelte';
+
 interface Entry<T> {
   value: T;
   fetchedAt: number;
@@ -25,26 +27,58 @@ class CacheStore {
   // a $state-tracked timestamp counter for that.
   private entries = new Map<string, Entry<unknown>>();
   private bumpCounter = $state(0);
+  // In-flight fetches keyed by cache key. Guarantees single-flight: concurrent
+  // callers for the same key (e.g. background warmup + a page navigation) share
+  // one request instead of hammering ADB with duplicates.
+  private inflight = new Map<string, Promise<unknown>>();
 
   /**
    * Returns cached value if fresh, otherwise fetches and stores.
    * Errors from the fetcher are propagated; the cache is NOT polluted with
    * partial/failed responses.
+   *
+   * Pass `{ background: true }` for prefetch/warmup calls: those YIELD the ADB
+   * transport to any foreground (user-facing) fetch via the priority gate, so
+   * background warming never makes the active view feel stuck. Foreground calls
+   * (the default) register as high-priority for the duration of the fetch.
    */
   async getOrFetch<T>(
     key: string,
     ttlMs: number,
-    fetcher: () => Promise<T>
+    fetcher: () => Promise<T>,
+    opts?: { background?: boolean }
   ): Promise<T> {
     const entry = this.entries.get(key) as Entry<T> | undefined;
     const now = Date.now();
     if (entry && now - entry.fetchedAt < entry.ttlMs) {
       return entry.value;
     }
-    const value = await fetcher();
-    this.entries.set(key, { value, fetchedAt: now, ttlMs });
-    this.bumpCounter++;
-    return value;
+    // Coalesce concurrent misses for the same key into a single request.
+    const existing = this.inflight.get(key) as Promise<T> | undefined;
+    if (existing) return existing;
+
+    const background = opts?.background === true;
+    const request = (async () => {
+      // Priority gate: background warmup waits for the channel to be idle;
+      // foreground work claims priority so the warmer steps aside for it.
+      if (background) {
+        await adbGate.whenIdle();
+      } else {
+        adbGate.begin();
+      }
+      try {
+        const value = await fetcher();
+        this.entries.set(key, { value, fetchedAt: Date.now(), ttlMs });
+        this.bumpCounter++;
+        return value;
+      } finally {
+        if (!background) adbGate.end();
+        // Whether it resolved or threw, the request is no longer in flight.
+        this.inflight.delete(key);
+      }
+    })();
+    this.inflight.set(key, request);
+    return request;
   }
 
   /**
