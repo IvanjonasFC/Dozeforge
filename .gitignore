@@ -51,3 +51,5 @@ manifests/local-overrides.json
 /*-diag.txt
 /diag-*.txt
 /*.dump.txt
+# Script local de subida (helper local, no va al repo)
+/push.bat
