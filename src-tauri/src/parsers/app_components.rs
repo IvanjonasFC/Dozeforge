@@ -115,7 +115,13 @@ impl AppComponentsParser {
                     .split_once('/')
                     .map_or_else(|| full.clone(), |(_, c)| c.to_string());
                 let enabled = !disabled.contains(&full);
-                Some(AppComponent { component: full, short, kind, actions, enabled })
+                Some(AppComponent {
+                    component: full,
+                    short,
+                    kind,
+                    actions,
+                    enabled,
+                })
             })
             .collect()
     }
@@ -174,7 +180,9 @@ Packages:
         let out = AppComponentsParser::parse("com.example.app", SAMPLE);
         // BootReceiver + NetReceiver + FcmService — the MainActivity is excluded.
         assert_eq!(out.len(), 3);
-        assert!(out.iter().all(|c| c.component.starts_with("com.example.app/")));
+        assert!(out
+            .iter()
+            .all(|c| c.component.starts_with("com.example.app/")));
         assert!(!out.iter().any(|c| c.short == ".MainActivity"));
     }
 
@@ -184,7 +192,9 @@ Packages:
 
         let boot = out.iter().find(|c| c.short == ".BootReceiver").unwrap();
         assert_eq!(boot.kind, ComponentKind::Receiver);
-        assert!(boot.actions.contains(&"android.intent.action.BOOT_COMPLETED".to_string()));
+        assert!(boot
+            .actions
+            .contains(&"android.intent.action.BOOT_COMPLETED".to_string()));
         assert!(boot.enabled);
 
         let net = out.iter().find(|c| c.short == ".NetReceiver").unwrap();

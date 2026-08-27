@@ -1773,7 +1773,9 @@ pub async fn kernel_wakelocks(
         )
         .await
         .unwrap_or_default();
-    let unplugged = KernelWakelocksParser.parse(&unplugged_raw).unwrap_or_default();
+    let unplugged = KernelWakelocksParser
+        .parse(&unplugged_raw)
+        .unwrap_or_default();
     if !unplugged.is_empty() {
         return Ok(unplugged);
     }
