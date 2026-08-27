@@ -1,0 +1,5 @@
+# Fija el toolchain para que un `stable` más nuevo no reintroduzca deriva de
+# formato/lint en la CI. Súbelo a mano cuando quieras adoptar una versión nueva.
+[toolchain]
+channel = "1.95.0"
+components = ["rustfmt", "clippy"]
