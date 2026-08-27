@@ -210,12 +210,18 @@ impl<'a> Rollback<'a> {
             let live_ops: Vec<AppOpState> = match self
                 .client
                 .invoker
-                .shell(self.serial, &format!("cmd appops get {pkg}"), Duration::from_secs(8))
+                .shell(
+                    self.serial,
+                    &format!("cmd appops get {pkg}"),
+                    Duration::from_secs(8),
+                )
                 .await
             {
-                Ok(raw) => AppOpsParser { package: pkg.clone() }
-                    .parse(&raw)
-                    .unwrap_or_default(),
+                Ok(raw) => AppOpsParser {
+                    package: pkg.clone(),
+                }
+                .parse(&raw)
+                .unwrap_or_default(),
                 Err(_) => Vec::new(),
             };
             for AppOpState { op, mode, .. } in ops {
@@ -238,12 +244,17 @@ impl<'a> Rollback<'a> {
             if !pkg_allowed(pkg) {
                 continue;
             }
-            let expected_bucket = StandbyBucket::from_raw(*raw_bucket).unwrap_or(StandbyBucket::Active);
+            let expected_bucket =
+                StandbyBucket::from_raw(*raw_bucket).unwrap_or(StandbyBucket::Active);
             let expected_n = expected_bucket as u8 as i32;
             let live_n: Option<i32> = match self
                 .client
                 .invoker
-                .shell(self.serial, &format!("am get-standby-bucket {pkg}"), Duration::from_secs(5))
+                .shell(
+                    self.serial,
+                    &format!("am get-standby-bucket {pkg}"),
+                    Duration::from_secs(5),
+                )
                 .await
             {
                 Ok(raw) => raw.trim().parse::<i32>().ok(),
@@ -283,13 +294,25 @@ mod tests {
             (
                 PackageName("com.foo".into()),
                 vec![
-                    AppOpState { package: PackageName("com.foo".into()), op: "RUN_IN_BACKGROUND".into(), mode: AppOpMode::Allow },
-                    AppOpState { package: PackageName("com.foo".into()), op: "WAKE_LOCK".into(), mode: AppOpMode::Ignore },
+                    AppOpState {
+                        package: PackageName("com.foo".into()),
+                        op: "RUN_IN_BACKGROUND".into(),
+                        mode: AppOpMode::Allow,
+                    },
+                    AppOpState {
+                        package: PackageName("com.foo".into()),
+                        op: "WAKE_LOCK".into(),
+                        mode: AppOpMode::Ignore,
+                    },
                 ],
             ),
             (
                 PackageName("com.bar".into()),
-                vec![AppOpState { package: PackageName("com.bar".into()), op: "RUN_ANY_IN_BACKGROUND".into(), mode: AppOpMode::Default }],
+                vec![AppOpState {
+                    package: PackageName("com.bar".into()),
+                    op: "RUN_ANY_IN_BACKGROUND".into(),
+                    mode: AppOpMode::Default,
+                }],
             ),
         ];
         let standby = vec![
@@ -325,7 +348,10 @@ mod tests {
     fn plan_standby_uses_raw_bucket_value() {
         let snap = fixture();
         let plan = Rollback::plan(&snap, None);
-        let foo_standby = plan.iter().find(|p| p.target == "com.foo · standby").unwrap();
+        let foo_standby = plan
+            .iter()
+            .find(|p| p.target == "com.foo · standby")
+            .unwrap();
         assert_eq!(foo_standby.command, "am set-standby-bucket com.foo 40");
         assert_eq!(foo_standby.expected, "Rare (40)");
     }

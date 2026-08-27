@@ -23,7 +23,9 @@ impl Parser for TopParser {
 
         for line in input.lines() {
             let line_trim = line.trim();
-            if line_trim.is_empty() { continue; }
+            if line_trim.is_empty() {
+                continue;
+            }
             if !seen_header {
                 if line.contains("PID") && line.contains("%CPU") {
                     seen_header = true;
@@ -31,14 +33,22 @@ impl Parser for TopParser {
                 continue;
             }
 
-            let Some(caps) = TOP_ROW.captures(line) else { continue };
+            let Some(caps) = TOP_ROW.captures(line) else {
+                continue;
+            };
             let pid: u32 = caps["pid"].parse().unwrap_or(0);
             let state = caps["state"].chars().next().unwrap_or('?');
             let cpu: f32 = caps["cpu"].parse().unwrap_or(0.0);
             let args = caps["args"].trim().to_string();
             let package = derive_package(&args);
 
-            samples.push(CpuSample { pid, package, args, cpu_percent: cpu, state });
+            samples.push(CpuSample {
+                pid,
+                package,
+                args,
+                cpu_percent: cpu,
+                state,
+            });
         }
 
         if samples.is_empty() {
@@ -81,8 +91,14 @@ Tasks: 800
         assert_eq!(samples.len(), 3);
         assert_eq!(samples[0].pid, 1234);
         assert_eq!(samples[0].cpu_percent, 12.5);
-        assert_eq!(samples[0].package.as_ref().unwrap().as_str(), "com.example.heavy");
+        assert_eq!(
+            samples[0].package.as_ref().unwrap().as_str(),
+            "com.example.heavy"
+        );
         assert!(samples[1].package.is_none());
-        assert_eq!(samples[2].package.as_ref().unwrap().as_str(), "com.google.android.gms");
+        assert_eq!(
+            samples[2].package.as_ref().unwrap().as_str(),
+            "com.google.android.gms"
+        );
     }
 }

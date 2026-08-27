@@ -31,8 +31,14 @@ impl Parser for DeviceIdleParser {
         let mut mode = Mode::None;
 
         for line in input.lines() {
-            if USER_BLOCK.is_match(line) { mode = Mode::User; continue; }
-            if SYSTEM_BLOCK.is_match(line) { mode = Mode::System; continue; }
+            if USER_BLOCK.is_match(line) {
+                mode = Mode::User;
+                continue;
+            }
+            if SYSTEM_BLOCK.is_match(line) {
+                mode = Mode::System;
+                continue;
+            }
             if !line.starts_with(' ') && !line.starts_with('\t') {
                 mode = Mode::None;
             }
@@ -46,11 +52,18 @@ impl Parser for DeviceIdleParser {
             }
         }
 
-        Ok(DozeWhitelist { user_whitelisted: user, system_whitelisted: sys })
+        Ok(DozeWhitelist {
+            user_whitelisted: user,
+            system_whitelisted: sys,
+        })
     }
 }
 
-enum Mode { None, User, System }
+enum Mode {
+    None,
+    User,
+    System,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DozeState {

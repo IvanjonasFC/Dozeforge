@@ -8,6 +8,7 @@
   import { i18n } from '$stores/i18n.svelte';
   import { parseAppInspector, type AppInspection } from '$lib/parsers/appInspector';
   import { scanForTrackers, type DetectedTracker } from '$lib/parsers/trackerScan';
+  import type { AppComponent } from '$types';
 
   let details = $state<any>(null);
   let loading = $state(false);
@@ -19,6 +20,13 @@
   let trackers = $state<DetectedTracker[]>([]);
   let inspecting = $state(false);
   let showInspector = $state(false);
+
+  // Component-level control — list an app's receivers/services and disable a
+  // single wakeup component without touching the rest of the app.
+  let components = $state<AppComponent[]>([]);
+  let componentsLoading = $state(false);
+  let showComponents = $state(false);
+  let compBusy = $state<string | null>(null);
 
   async function runInspector() {
     if (!deviceStore.selected || !appModalStore.selectedPackage) return;
@@ -33,6 +41,34 @@
       error = (e as Error).message;
     } finally {
       inspecting = false;
+    }
+  }
+
+  async function loadComponents() {
+    if (!deviceStore.selected || !appModalStore.selectedPackage) return;
+    showComponents = !showComponents;
+    if (!showComponents || components.length > 0) return;
+    componentsLoading = true;
+    try {
+      components = await api.listAppComponents(deviceStore.selected.serial, appModalStore.selectedPackage);
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      componentsLoading = false;
+    }
+  }
+
+  async function toggleComponent(c: AppComponent) {
+    if (!deviceStore.selected || !appModalStore.selectedPackage) return;
+    compBusy = c.component;
+    error = null;
+    try {
+      await api.setComponentEnabled(deviceStore.selected.serial, appModalStore.selectedPackage, c.component, !c.enabled);
+      components = components.map((x) => (x.component === c.component ? { ...x, enabled: !x.enabled } : x));
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      compBusy = null;
     }
   }
 
@@ -51,10 +87,12 @@
       error = null;
       success = null;
     }
-    // Reset the inspector whenever the selected package changes.
+    // Reset the inspector + components whenever the selected package changes.
     inspection = null;
     trackers = [];
     showInspector = false;
+    components = [];
+    showComponents = false;
   });
 
   async function loadDetails(pkg: string) {
@@ -229,7 +267,7 @@ am set-standby-bucket ${pkg} restricted`;
                 <div class="insp-perms-title">{i18n.t('Trackers')} · {trackers.length}</div>
                 {#if trackers.length > 0}
                   <div class="trackers">
-                    {#each trackers as t (t.name)}
+                    {#each trackers as t, i (i)}
                       <span class="tracker-chip" title={t.category}>{t.name}</span>
                     {/each}
                   </div>
@@ -238,7 +276,7 @@ am set-standby-bucket ${pkg} restricted`;
                 {/if}
                 <div class="insp-perms-title">{i18n.t('Permissions')} · {inspection.permissions.length}</div>
                 <div class="insp-perms">
-                  {#each inspection.permissions as p (p.name)}
+                  {#each inspection.permissions as p, i (i)}
                     <div class="perm" class:danger={p.dangerous}>
                       <span class="perm-name mono">{p.name.replace('android.permission.', '')}</span>
                       {#if p.granted === true}<span class="badge ok">{i18n.t('granted')}</span>
@@ -247,6 +285,38 @@ am set-standby-bucket ${pkg} restricted`;
                     </div>
                   {/each}
                   {#if inspection.permissions.length === 0}<p class="muted small">{i18n.t('No permissions found.')}</p>{/if}
+                </div>
+              {/if}
+            {/if}
+          </div>
+
+          <div class="inspector">
+            <button class="inspect-toggle" onclick={loadComponents}>
+              <span>{i18n.t('Components (disable a single wakeup)')}</span>
+              <span>{componentsLoading ? '…' : (showComponents ? '▾' : '▸')}</span>
+            </button>
+            {#if showComponents}
+              {#if componentsLoading && components.length === 0}
+                <p class="muted small" style="margin: 0.5rem 0.85rem;">{i18n.t('Reading dumpsys package…')}</p>
+              {:else if components.length === 0}
+                <p class="muted small" style="padding: 0.5rem 0.85rem;">{i18n.t('No receivers or services with intent filters were found.')}</p>
+              {:else}
+                <p class="muted small comp-hint">{i18n.t('Disable one receiver/service (e.g. a BOOT_COMPLETED wake) without touching the rest of the app. Reversible.')}</p>
+                <div class="comp-list">
+                  {#each components as c (c.component)}
+                    <div class="comp" class:off={!c.enabled}>
+                      <div class="comp-info">
+                        <span class="comp-name mono">{c.short}</span>
+                        <span class="comp-meta">
+                          <span class="badge {c.kind === 'service' ? 'moderate' : 'ok'}">{c.kind}</span>
+                          {#if c.actions.length}<span class="comp-act mono" title={c.actions.join('\n')}>{c.actions[0]?.split('.').pop()}{c.actions.length > 1 ? ` +${c.actions.length - 1}` : ''}</span>{/if}
+                        </span>
+                      </div>
+                      <button class="comp-toggle" class:danger={c.enabled} onclick={() => toggleComponent(c)} disabled={compBusy === c.component}>
+                        {compBusy === c.component ? '…' : (c.enabled ? i18n.t('Disable') : i18n.t('Enable'))}
+                      </button>
+                    </div>
+                  {/each}
                 </div>
               {/if}
             {/if}
@@ -374,4 +444,19 @@ am set-standby-bucket ${pkg} restricted`;
   .perm.danger .perm-name { color: var(--warn); }
   .trackers { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0 0.85rem 0.5rem; }
   .tracker-chip { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--bad-soft); color: var(--bad); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+  /* Component-level control */
+  .comp-hint { padding: 0.5rem 0.85rem 0.4rem; margin: 0; line-height: 1.4; }
+  .comp-list { max-height: 260px; overflow-y: auto; padding: 0 0.5rem 0.5rem; }
+  .comp { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.35rem; border-bottom: 1px solid var(--border); }
+  .comp:last-child { border-bottom: none; }
+  .comp.off { opacity: 0.55; }
+  .comp-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .comp-name { color: var(--fg-1); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .comp-meta { display: flex; align-items: center; gap: 0.35rem; }
+  .comp-act { color: var(--fg-3); font-size: 10.5px; }
+  .comp-toggle { flex-shrink: 0; padding: 0.3rem 0.7rem; font-size: 12px; background: var(--bg-2); border: 1px solid var(--border); color: var(--fg-1); border-radius: var(--radius-sm); cursor: pointer; }
+  .comp-toggle:hover { background: var(--bg-3); color: var(--fg-0); }
+  .comp-toggle.danger:hover { background: rgba(239, 68, 68, 0.1); border-color: var(--bad); color: var(--bad); }
+  .comp-toggle:disabled { opacity: 0.6; cursor: default; }
 </style>

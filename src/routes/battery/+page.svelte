@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
   import Skeleton from '$components/Skeleton.svelte';
   import AppName from '$components/AppName.svelte';
   import { labelStore } from '$stores/labels.svelte';
@@ -34,7 +34,7 @@
   let drainFilter = $state('');
   let drainVerdictFilter = $state<'all' | 'zombie' | 'background_hog' | 'radio_hog'>('all');
 
-  let display: DisplaySettings | null = $state(null);
+  let display: DisplaySettings | null = $state(cache.peek<DisplaySettings>('display:' + _seedSerial));
   let loadingDisplay = $state(false);
   let errorDisplay: string | null = $state(null);
   let success: string | null = $state(null);
@@ -45,7 +45,7 @@
   let btAbsVolDisabled = $state(false);
   let audioBusy = $state(false);
 
-  let perfSettings: PerformanceSettings | null = $state(null);
+  let perfSettings: PerformanceSettings | null = $state(cache.peek<PerformanceSettings>('perf:' + _seedSerial));
   let loadingPerf = $state(false);
   let errorPerf: string | null = $state(null);
   let perfBusy = $state(false);
@@ -634,7 +634,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each drainEntries as e (e.uid)}
+                {#each drainEntries as e, i (i)}
                   {@const b = verdictBadge(e.verdict)}
                   <tr class:row-bad={e.verdict === 'zombie' || e.verdict === 'background_hog'} class="app-row" onclick={() => appModalStore.open(e.package, 'battery')} style="cursor: pointer;" title={i18n.t('Click to optimize this app')}>
                     <td>

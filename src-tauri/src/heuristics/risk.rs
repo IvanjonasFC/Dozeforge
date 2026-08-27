@@ -29,7 +29,10 @@ pub fn classify(pkg: &InstalledPackage, manifest: &HybridManifest) -> PackageVer
         reasons.push(format!("uid {} is below 10000 (core OS)", pkg.uid));
         RiskTier::Critical
     } else if is_system_path(&pkg.install_path) {
-        reasons.push(format!("installed under {}", root_of_path(&pkg.install_path)));
+        reasons.push(format!(
+            "installed under {}",
+            root_of_path(&pkg.install_path)
+        ));
         RiskTier::Critical
     } else if is_oem_priv(&pkg.install_path) {
         reasons.push("OEM privileged app path".into());

@@ -48,7 +48,7 @@ impl SystemTweaks {
 fn parse_bool_setting(raw: &str) -> Option<bool> {
     let t = raw.trim().to_ascii_lowercase();
     match t.as_str() {
-        "true" | "1"  => Some(true),
+        "true" | "1" => Some(true),
         "false" | "0" => Some(false),
         _ => None, // "null", empty, or anything unexpected → unset
     }
@@ -56,13 +56,17 @@ fn parse_bool_setting(raw: &str) -> Option<bool> {
 
 fn parse_u8(raw: &str) -> Option<u8> {
     let t = raw.trim();
-    if t.is_empty() || t.eq_ignore_ascii_case("null") { return None; }
+    if t.is_empty() || t.eq_ignore_ascii_case("null") {
+        return None;
+    }
     t.parse().ok()
 }
 
 fn parse_u32(raw: &str) -> Option<u32> {
     let t = raw.trim();
-    if t.is_empty() || t.eq_ignore_ascii_case("null") { return None; }
+    if t.is_empty() || t.eq_ignore_ascii_case("null") {
+        return None;
+    }
     t.parse().ok()
 }
 

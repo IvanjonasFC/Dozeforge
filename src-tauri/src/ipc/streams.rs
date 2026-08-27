@@ -75,17 +75,19 @@ impl TelemetryHistory {
             current_pids.insert(row.pid);
             let hist = self.process_history.entry(row.pid).or_default();
             hist.count += 1;
-            hist.avg_cpu = (hist.avg_cpu * (hist.count as f32 - 1.0) + row.cpu_percent) / hist.count as f32;
+            hist.avg_cpu =
+                (hist.avg_cpu * (hist.count as f32 - 1.0) + row.cpu_percent) / hist.count as f32;
             hist.max_rss = hist.max_rss.max(row.rss_kb);
 
             // Smart Hog Detection logic (tracking history for >15s (5 ticks of 3s), %CPU >10%, or RSS >500MB + %CPU >5%).
-            if hist.count >= 5 {
-                if hist.avg_cpu > 10.0 || (hist.max_rss > 500 * 1024 && hist.avg_cpu > 5.0) {
-                    row.is_smart_hog = true;
-                }
+            if hist.count >= 5
+                && (hist.avg_cpu > 10.0 || (hist.max_rss > 500 * 1024 && hist.avg_cpu > 5.0))
+            {
+                row.is_smart_hog = true;
             }
         }
-        self.process_history.retain(|pid, _| current_pids.contains(pid));
+        self.process_history
+            .retain(|pid, _| current_pids.contains(pid));
     }
 }
 
@@ -121,7 +123,11 @@ pub async fn start(
             // Run ADB top with a generous timeout. If it takes longer than the
             // poll interval, the next tick is naturally delayed (tokio::interval
             // skips ticks when behind, so we never queue up requests).
-            let raw = match adb.invoker.shell(&serial, cmd, Duration::from_secs(8)).await {
+            let raw = match adb
+                .invoker
+                .shell(&serial, cmd, Duration::from_secs(8))
+                .await
+            {
                 Ok(out) => out,
                 Err(e) => {
                     warn!(target: "dozeforge::stream", "top failed: {e}");

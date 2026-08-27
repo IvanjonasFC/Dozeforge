@@ -1,15 +1,15 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use std::collections::HashMap;
 
 use tauri::{AppHandle, Emitter, State};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
-use tokio::io::{AsyncBufReadExt, BufReader};
 
-use crate::state::AppState;
-use crate::error::IpcError;
 use crate::adb::DeviceSerial;
+use crate::error::IpcError;
+use crate::state::AppState;
 
 // Shared state for the logcat/dmesg stream task.
 pub type LogStreamState = Arc<Mutex<Option<JoinHandle<()>>>>;
@@ -58,7 +58,11 @@ pub async fn generate_bugreport(
     let raw = state
         .adb
         .invoker
-        .shell(&DeviceSerial(serial), "bugreportz", Duration::from_secs(300))
+        .shell(
+            &DeviceSerial(serial),
+            "bugreportz",
+            Duration::from_secs(300),
+        )
         .await
         .map_err(IpcError::from)?;
     Ok(raw)
@@ -77,14 +81,14 @@ pub async fn start_log_stream(
     }
 
     let adb_path = state.adb.invoker.adb_path.clone();
-    
+
     let task = tokio::spawn(async move {
         let mut cmd = tokio::process::Command::new(adb_path);
         cmd.arg("-s").arg(&serial).arg("shell");
-        
+
         #[cfg(windows)]
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
-        
+
         if mode == "dmesg" {
             cmd.arg("dmesg").arg("-w");
         } else {
@@ -92,9 +96,9 @@ pub async fn start_log_stream(
             // Actually, we just read the stream.
             cmd.arg("logcat");
         }
-        
+
         cmd.stdout(std::process::Stdio::piped());
-        
+
         if let Ok(mut child) = cmd.spawn() {
             if let Some(stdout) = child.stdout.take() {
                 let mut reader = BufReader::new(stdout).lines();
@@ -103,7 +107,7 @@ pub async fn start_log_stream(
 
                 while let Ok(Some(line)) = reader.next_line().await {
                     buffer.push(line);
-                    
+
                     if buffer.len() >= 50 || last_emit.elapsed().as_millis() >= 100 {
                         if app.emit("log-batch", &buffer).is_err() {
                             break;

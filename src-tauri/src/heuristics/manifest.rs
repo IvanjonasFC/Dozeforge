@@ -32,13 +32,17 @@ pub struct HybridManifest {
 }
 
 impl HybridManifest {
-    pub fn empty() -> Self { Self::default() }
+    pub fn empty() -> Self {
+        Self::default()
+    }
 
     pub fn load_or_default() -> Result<Self> {
         let candidates = candidate_paths();
         for path in candidates {
             if path.exists() {
-                if let Ok(s) = Self::load(&path) { return Ok(s); }
+                if let Ok(s) = Self::load(&path) {
+                    return Ok(s);
+                }
             }
         }
         Ok(Self::empty())
@@ -65,7 +69,11 @@ fn candidate_paths() -> Vec<PathBuf> {
         out.push(PathBuf::from(env_path));
     }
     if let Some(data) = dirs::data_dir() {
-        out.push(data.join("DozeForge").join("manifests").join("packages.json"));
+        out.push(
+            data.join("DozeForge")
+                .join("manifests")
+                .join("packages.json"),
+        );
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {

@@ -68,8 +68,7 @@ impl ActionLog {
             // it truncated or concatenated with the next. We pull every complete
             // object off the line and stop at the first unreadable remainder,
             // logging it instead of failing the whole history read.
-            let mut stream =
-                serde_json::Deserializer::from_str(line).into_iter::<ActionLogEntry>();
+            let mut stream = serde_json::Deserializer::from_str(line).into_iter::<ActionLogEntry>();
             loop {
                 match stream.next() {
                     Some(Ok(entry)) => out.push(entry),
@@ -92,7 +91,7 @@ impl ActionLog {
     /// Returns the most recent `n` entries (sorted newest first).
     pub fn tail(&self, n: usize) -> Result<Vec<ActionLogEntry>> {
         let mut all = self.read_all()?;
-        all.sort_by(|a, b| b.ts.cmp(&a.ts));
+        all.sort_by_key(|b| std::cmp::Reverse(b.ts));
         all.truncate(n);
         Ok(all)
     }

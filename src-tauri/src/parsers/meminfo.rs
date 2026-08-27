@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::error::Result;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProcessMem {
@@ -25,7 +25,9 @@ impl MemInfoParser {
 
         for line in input.lines() {
             let line = line.trim();
-            if line.is_empty() { continue; }
+            if line.is_empty() {
+                continue;
+            }
 
             if line.starts_with("Total PSS by process:") {
                 parsing_procs = true;
@@ -43,13 +45,22 @@ impl MemInfoParser {
                         let mut parts = rest.split(" (pid ");
                         let pkg = parts.next().unwrap_or("").trim().to_string();
                         let pid = if let Some(pid_str) = parts.next() {
-                            pid_str.split(' ').next().unwrap_or("").parse::<u32>().unwrap_or(0)
+                            pid_str
+                                .split(' ')
+                                .next()
+                                .unwrap_or("")
+                                .parse::<u32>()
+                                .unwrap_or(0)
                         } else {
                             0
                         };
-                        
+
                         if !pkg.is_empty() && info.top_processes.len() < 20 {
-                            info.top_processes.push(ProcessMem { package: pkg, pid, pss_kb: kb });
+                            info.top_processes.push(ProcessMem {
+                                package: pkg,
+                                pid,
+                                pss_kb: kb,
+                            });
                         }
                     }
                 }
@@ -57,22 +68,37 @@ impl MemInfoParser {
 
             if line.starts_with("Total RAM:") {
                 if let Some(kb_str) = line.strip_prefix("Total RAM:") {
-                    let num = kb_str.split('K').next().unwrap_or("").trim().replace(",", "");
+                    let num = kb_str
+                        .split('K')
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .replace(",", "");
                     info.total_ram_kb = num.parse().unwrap_or(0);
                 }
             } else if line.starts_with("Free RAM:") {
                 if let Some(kb_str) = line.strip_prefix("Free RAM:") {
-                    let num = kb_str.split('K').next().unwrap_or("").trim().replace(",", "");
+                    let num = kb_str
+                        .split('K')
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .replace(",", "");
                     info.free_ram_kb = num.parse().unwrap_or(0);
                 }
             } else if line.starts_with("Used RAM:") {
                 if let Some(kb_str) = line.strip_prefix("Used RAM:") {
-                    let num = kb_str.split('K').next().unwrap_or("").trim().replace(",", "");
+                    let num = kb_str
+                        .split('K')
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .replace(",", "");
                     info.used_ram_kb = num.parse().unwrap_or(0);
                 }
             }
         }
-        
+
         Ok(info)
     }
 }

@@ -54,7 +54,11 @@ impl<'a> CpuSampler<'a> {
             let raw = self
                 .client
                 .invoker
-                .shell(self.serial, "top -b -n 1 -o PID,S,%CPU,ARGS", DEFAULT_TIMEOUT)
+                .shell(
+                    self.serial,
+                    "top -b -n 1 -o PID,S,%CPU,ARGS",
+                    DEFAULT_TIMEOUT,
+                )
                 .await?;
             let samples = parser.parse(&raw)?;
             for s in samples {
@@ -64,7 +68,9 @@ impl<'a> CpuSampler<'a> {
                     values: Vec::with_capacity(self.config.total_samples as usize),
                 });
                 acc.values.push(s.cpu_percent);
-                if acc.package.is_none() { acc.package = s.package; }
+                if acc.package.is_none() {
+                    acc.package = s.package;
+                }
             }
             if n + 1 < self.config.total_samples {
                 sleep(self.config.interval).await;
@@ -74,15 +80,27 @@ impl<'a> CpuSampler<'a> {
         let mut out: Vec<CpuAggregate> = per_pid
             .into_values()
             .map(|mut acc| {
-                acc.values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                acc.values
+                    .sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
                 let n = acc.values.len();
                 let p50 = percentile(&acc.values, 0.50);
                 let p95 = percentile(&acc.values, 0.95);
                 let max = *acc.values.last().unwrap_or(&0.0);
-                CpuAggregate { package: acc.package, pid: acc.pid, samples: n as u32, p50, p95, max }
+                CpuAggregate {
+                    package: acc.package,
+                    pid: acc.pid,
+                    samples: n as u32,
+                    p50,
+                    p95,
+                    max,
+                }
             })
             .collect();
-        out.sort_by(|a, b| b.p95.partial_cmp(&a.p95).unwrap_or(std::cmp::Ordering::Equal));
+        out.sort_by(|a, b| {
+            b.p95
+                .partial_cmp(&a.p95)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         Ok(out)
     }
 }
@@ -94,9 +112,13 @@ struct ProcessAccumulator {
 }
 
 fn percentile(sorted: &[f32], q: f32) -> f32 {
-    if sorted.is_empty() { return 0.0; }
+    if sorted.is_empty() {
+        return 0.0;
+    }
     let n = sorted.len();
-    if n == 1 { return sorted[0]; }
+    if n == 1 {
+        return sorted[0];
+    }
     let pos = q * (n as f32 - 1.0);
     let lo = pos.floor() as usize;
     let hi = (lo + 1).min(n - 1);

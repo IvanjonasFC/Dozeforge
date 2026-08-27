@@ -59,7 +59,9 @@ impl SnapshotStore {
         Self { root: root.into() }
     }
 
-    pub fn root(&self) -> &Path { &self.root }
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
 
     pub fn save(&self, snapshot: &StoredSnapshot) -> Result<String> {
         let bytes = serde_json::to_vec(snapshot)?;
@@ -98,9 +100,18 @@ impl SnapshotStore {
             let entry = entry?;
             let path = entry.path();
             if path.extension().map(|e| e == "json").unwrap_or(false) {
-                let Ok(raw) = std::fs::read_to_string(&path) else { continue };
-                let Ok(snap): std::result::Result<StoredSnapshot, _> = serde_json::from_str(&raw) else { continue };
-                let id = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
+                let Ok(raw) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                let Ok(snap): std::result::Result<StoredSnapshot, _> = serde_json::from_str(&raw)
+                else {
+                    continue;
+                };
+                let id = path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or_default()
+                    .to_string();
                 out.push(SnapshotMeta {
                     id,
                     created_at: snap.created_at,
@@ -111,7 +122,7 @@ impl SnapshotStore {
                 });
             }
         }
-        out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        out.sort_by_key(|b| std::cmp::Reverse(b.created_at));
         Ok(out)
     }
 }

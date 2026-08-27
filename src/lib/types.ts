@@ -164,6 +164,19 @@ export interface SnapshotMeta {
   label: string | null;
 }
 
+export type ComponentKind = 'receiver' | 'service';
+
+export interface AppComponent {
+  /** Full `com.pkg/.Class` name, as passed to pm enable|disable. */
+  component: string;
+  /** Class part only (after the `/`), for display. */
+  short: string;
+  kind: ComponentKind;
+  /** Intent actions this component listens for (e.g. BOOT_COMPLETED). */
+  actions: string[];
+  enabled: boolean;
+}
+
 export type RollbackMode = 'dry_run' | 'apply';
 
 export interface PlannedItem {

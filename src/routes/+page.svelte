@@ -4,7 +4,7 @@
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { snapshotStore } from '$stores/snapshots.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
   import Skeleton from '$components/Skeleton.svelte';
   import CapabilitiesBanner from '$components/CapabilitiesBanner.svelte';
   import OemNote from '$components/OemNote.svelte';

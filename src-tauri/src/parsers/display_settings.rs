@@ -108,10 +108,7 @@ mod tests {
 
     #[test]
     fn parses_pixel_8_pro_typical() {
-        let s = DisplaySettings::from_parts(
-            "60.0", "120.0", "0", "3",
-            "0", "1", "avrcp16",
-        );
+        let s = DisplaySettings::from_parts("60.0", "120.0", "0", "3", "0", "1", "avrcp16");
         assert_eq!(s.min_refresh_rate, Some(60.0));
         assert_eq!(s.peak_refresh_rate, Some(120.0));
         assert!(!s.bt_absolute_volume_disabled);
@@ -123,10 +120,7 @@ mod tests {
 
     #[test]
     fn handles_null_outputs() {
-        let s = DisplaySettings::from_parts(
-            "null", "", "", "null",
-            "null", "null", "",
-        );
+        let s = DisplaySettings::from_parts("null", "", "", "null", "null", "null", "");
         assert_eq!(s.min_refresh_rate, None);
         assert_eq!(s.peak_refresh_rate, None);
         assert!(!s.bt_absolute_volume_disabled);

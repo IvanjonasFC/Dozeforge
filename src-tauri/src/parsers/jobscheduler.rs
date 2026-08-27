@@ -17,9 +17,8 @@ pub struct JobAttribution {
     pub periodic_count: u32,
 }
 
-static JOB_HEADER: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"JOB #u0a\d+/\d+:.*?\s(?P<pkg>[\w.]+)/").unwrap()
-});
+static JOB_HEADER: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"JOB #u0a\d+/\d+:.*?\s(?P<pkg>[\w.]+)/").unwrap());
 
 static PERIODIC_FLAG: Lazy<Regex> = Lazy::new(|| Regex::new(r"Periodic: true").unwrap());
 
@@ -37,7 +36,9 @@ impl Parser for JobSchedulerParser {
                 let pkg = PackageName::from(&caps["pkg"]);
                 current_pkg = Some(pkg.clone());
                 let entry = by_pkg.entry(pkg.clone()).or_insert(JobAttribution {
-                    package: pkg, job_count: 0, periodic_count: 0,
+                    package: pkg,
+                    job_count: 0,
+                    periodic_count: 0,
                 });
                 entry.job_count = entry.job_count.saturating_add(1);
                 continue;
@@ -52,7 +53,7 @@ impl Parser for JobSchedulerParser {
         }
 
         let mut out: Vec<JobAttribution> = by_pkg.into_values().collect();
-        out.sort_by(|a, b| b.job_count.cmp(&a.job_count));
+        out.sort_by_key(|b| std::cmp::Reverse(b.job_count));
         Ok(out)
     }
 }

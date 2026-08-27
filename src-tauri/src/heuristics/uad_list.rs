@@ -58,7 +58,9 @@ fn parse_map(raw: &str, community: bool) -> HashMap<String, UadEntry> {
             return HashMap::new();
         }
     };
-    let Some(obj) = root.as_object() else { return HashMap::new() };
+    let Some(obj) = root.as_object() else {
+        return HashMap::new();
+    };
 
     let mut out = HashMap::with_capacity(obj.len());
     for (pkg, val) in obj {
@@ -86,8 +88,7 @@ static SEED: Lazy<HashMap<String, UadEntry>> = Lazy::new(|| {
 });
 
 /// Optional community overlay, populated at runtime from the app data dir.
-static OVERLAY: Lazy<RwLock<HashMap<String, UadEntry>>> =
-    Lazy::new(|| RwLock::new(HashMap::new()));
+static OVERLAY: Lazy<RwLock<HashMap<String, UadEntry>>> = Lazy::new(|| RwLock::new(HashMap::new()));
 
 /// Load the optional community list (GPL-3.0, user-downloaded) from `path` if it
 /// exists. Safe to call at startup; a missing or malformed file is a no-op.
@@ -133,7 +134,11 @@ mod tests {
 
     #[test]
     fn seed_loads_and_skips_meta() {
-        assert!(entry_count() >= 50, "expected a populated seed, got {}", entry_count());
+        assert!(
+            entry_count() >= 50,
+            "expected a populated seed, got {}",
+            entry_count()
+        );
         assert!(lookup("_meta").is_none());
     }
 

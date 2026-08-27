@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::error::Result;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UidIoStat {
@@ -17,7 +17,7 @@ impl IoStatsParser {
         let mut stats = Vec::new();
         // Typically: uid fg_rchars fg_wchars fg_syscr fg_syscw fg_rbytes fg_wbytes bg_rchars bg_wchars bg_syscr bg_syscw bg_rbytes bg_wbytes fg_fsync bg_fsync
         for line in input.lines() {
-            let parts: Vec<&str> = line.trim().split_whitespace().collect();
+            let parts: Vec<&str> = line.split_whitespace().collect();
             // We index up to column 12, so require at least 13 columns. The old
             // guard (>= 11) let `parts[11]`/`parts[12]` panic on shorter rows —
             // the exact kind of per-device format variance that must never crash.
@@ -25,7 +25,9 @@ impl IoStatsParser {
                 continue;
             }
             let uid = parts[0].to_string();
-            if uid == "uid" { continue; } // header
+            if uid == "uid" {
+                continue;
+            } // header
 
             // Safe accessors: a malformed row degrades to 0, never panics.
             let get = |i: usize| -> u64 { parts.get(i).and_then(|v| v.parse().ok()).unwrap_or(0) };

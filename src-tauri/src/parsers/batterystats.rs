@@ -20,7 +20,7 @@ use std::collections::HashMap;
 
 use crate::error::{Error, Result};
 
-use super::{Parser, PackageName, WakelockEntry};
+use super::{PackageName, Parser, WakelockEntry};
 
 pub struct BatteryStatsParser {
     pub api_level: u32,
@@ -76,11 +76,16 @@ impl Parser for BatteryStatsParser {
             .into_iter()
             .filter_map(|(uid, (total_ms, count))| {
                 let package = uid_to_pkg.get(&uid).cloned()?;
-                Some(WakelockEntry { package, uid, total_ms, count })
+                Some(WakelockEntry {
+                    package,
+                    uid,
+                    total_ms,
+                    count,
+                })
             })
             .collect();
 
-        out.sort_by(|a, b| b.total_ms.cmp(&a.total_ms));
+        out.sort_by_key(|b| std::cmp::Reverse(b.total_ms));
 
         if out.is_empty() && !input.contains("apk,") {
             return Err(Error::Parse {
@@ -148,8 +153,14 @@ mod tests {
     #[test]
     fn builds_uid_package_map() {
         let map = build_uid_to_package_map(SAMPLE);
-        assert_eq!(map.get(&10086).map(|p| p.as_str()), Some("com.google.android.gms"));
-        assert_eq!(map.get(&10211).map(|p| p.as_str()), Some("com.example.spammer"));
+        assert_eq!(
+            map.get(&10086).map(|p| p.as_str()),
+            Some("com.google.android.gms")
+        );
+        assert_eq!(
+            map.get(&10211).map(|p| p.as_str()),
+            Some("com.example.spammer")
+        );
     }
 
     #[test]

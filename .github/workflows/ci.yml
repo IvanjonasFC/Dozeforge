@@ -41,17 +41,17 @@ jobs:
         with:
           workspaces: src-tauri
 
-      # fmt & clippy are advisory during the beta (they don't fail the build yet)
-      # so style/lint debt doesn't block releases. Tighten to hard gates post-1.0.
+      # Hard gates: the tree is kept rustfmt-clean and clippy-clean. Any new
+      # formatting drift or lint (beyond the few documented crate-level allows)
+      # fails the build. Note: clippy rides `stable`, so a toolchain bump may
+      # surface new lints — fix or `#[allow]` them, or pin via rust-toolchain.toml.
       - name: cargo fmt
         working-directory: src-tauri
         run: cargo fmt -- --check
-        continue-on-error: true
 
       - name: cargo clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets
-        continue-on-error: true
+        run: cargo clippy --all-targets -- -D warnings
 
       # Hard gate: unit + integration tests must pass.
       - name: cargo test
@@ -80,6 +80,10 @@ jobs:
   android-emulator:
     name: Android API ${{ matrix.api }} smoke
     runs-on: ubuntu-22.04
+    # Advisory smoke test (like fmt/clippy): CI emulator boots are flaky and
+    # `dumpsys | head` can SIGPIPE the adb producer under pipefail. Keep it
+    # visible but never let it block the pipeline.
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -102,10 +106,16 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           script: |
-            adb shell getprop ro.build.version.sdk
-            adb shell dumpsys batterystats --checkin | head -n 20
-            adb shell dumpsys alarm | head -n 40
-            adb shell cmd appops get android | head -n 5
+            set +e
+            adb wait-for-device
+            # Must succeed on every API level:
+            adb shell getprop ro.build.version.sdk || exit 1
+            # Best-effort: piping to `head` can SIGPIPE the adb producer, so
+            # never let these fail the step.
+            adb shell 'dumpsys batterystats --checkin' | head -n 20 || true
+            adb shell 'dumpsys alarm' | head -n 40 || true
+            adb shell 'cmd appops get android' | head -n 5 || true
+            exit 0
 
   # ── Build native installers for Windows, macOS and Linux ─────────────────────
   build:

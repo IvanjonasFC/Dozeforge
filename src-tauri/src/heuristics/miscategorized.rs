@@ -38,7 +38,11 @@ impl<'a> Default for MiscategorizedDetector<'a> {
 
 impl<'a> MiscategorizedDetector<'a> {
     pub fn new(usage: &'a [UsageEntry], standby: &'a [StandbyAssignment]) -> Self {
-        Self { usage, standby, days_threshold: 3 }
+        Self {
+            usage,
+            standby,
+            days_threshold: 3,
+        }
     }
 
     pub fn run(&self) -> Vec<MiscategorizedApp> {
@@ -93,7 +97,7 @@ impl<'a> MiscategorizedDetector<'a> {
             }
         }
 
-        out.sort_by(|a, b| b.days_since_used.cmp(&a.days_since_used));
+        out.sort_by_key(|b| std::cmp::Reverse(b.days_since_used));
         out
     }
 }

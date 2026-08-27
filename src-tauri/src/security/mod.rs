@@ -24,7 +24,10 @@ pub fn validate_pkg(pkg: &str) -> Result<&str, IpcError> {
     if pkg.is_empty() || pkg.len() > 255 {
         return Err(invalid("package", pkg));
     }
-    if !pkg.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.') {
+    if !pkg
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+    {
         return Err(invalid("package", pkg));
     }
     Ok(pkg)
@@ -92,7 +95,10 @@ pub fn validate_dimension(value: &str) -> Result<&str, IpcError> {
     if value.is_empty() || value.len() > 32 {
         return Err(invalid("dimension", value));
     }
-    if !value.chars().all(|c| c.is_ascii_digit() || c == '.' || c == 'x') {
+    if !value
+        .chars()
+        .all(|c| c.is_ascii_digit() || c == '.' || c == 'x')
+    {
         return Err(invalid("dimension", value));
     }
     Ok(value)
@@ -118,10 +124,13 @@ pub fn validate_android_path(path: &str) -> Result<&str, IpcError> {
     }
     // Reject anything that could break out of the intended arg slot.
     const FORBIDDEN: &[char] = &[
-        ';', '|', '&', '$', '`', '\n', '\r', '\t', '"', '\'', '<', '>', '*', '?', '(', ')', '[', ']',
-        '{', '}', '\\', '!', '#',
+        ';', '|', '&', '$', '`', '\n', '\r', '\t', '"', '\'', '<', '>', '*', '?', '(', ')', '[',
+        ']', '{', '}', '\\', '!', '#',
     ];
-    if path.chars().any(|c| FORBIDDEN.contains(&c) || c.is_control()) {
+    if path
+        .chars()
+        .any(|c| FORBIDDEN.contains(&c) || c.is_control())
+    {
         return Err(invalid("path", path));
     }
     if path.split('/').any(|seg| seg == "..") {
@@ -140,12 +149,36 @@ pub fn validate_reboot_mode(mode: &str) -> Result<&str, IpcError> {
     }
 }
 
+/// Android component name: `<package>/<class>`. Both sides are dot-separated
+/// alphanumerics; the class may contain `$` (inner classes). Exactly one `/`,
+/// no shell metacharacters — safe to interpolate into `pm enable|disable`.
+pub fn validate_component(component: &str) -> Result<&str, IpcError> {
+    if component.is_empty() || component.len() > 512 || component.matches('/').count() != 1 {
+        return Err(invalid("component", component));
+    }
+    let Some((owner, class)) = component.split_once('/') else {
+        return Err(invalid("component", component));
+    };
+    let ok = |s: &str| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '$')
+    };
+    if !ok(owner) || !ok(class) {
+        return Err(invalid("component", component));
+    }
+    Ok(component)
+}
+
 /// Fastboot partition: lowercase letters, digits, underscore, dash.
 pub fn validate_partition(part: &str) -> Result<&str, IpcError> {
     if part.is_empty() || part.len() > 64 {
         return Err(invalid("partition", part));
     }
-    if !part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+    if !part
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
         return Err(invalid("partition", part));
     }
     Ok(part)
@@ -185,6 +218,17 @@ mod tests {
         assert!(validate_android_path("../../../etc/shadow").is_err());
         assert!(validate_android_path("/sdcard/foo;rm").is_err());
         assert!(validate_android_path("/sdcard/$(cat /etc/hosts)").is_err());
+    }
+
+    #[test]
+    fn component_accepts_valid_and_rejects_injection() {
+        assert!(validate_component("com.app/.BootReceiver").is_ok());
+        assert!(validate_component("com.app/com.app.Svc$Inner").is_ok());
+        assert!(validate_component("com.app").is_err()); // no slash
+        assert!(validate_component("com.app/.A/b").is_err()); // two slashes
+        assert!(validate_component("com.app/.A;rm -rf").is_err());
+        assert!(validate_component("com.app/$(id)").is_err());
+        assert!(validate_component("").is_err());
     }
 
     #[test]

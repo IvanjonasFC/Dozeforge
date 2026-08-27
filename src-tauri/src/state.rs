@@ -9,9 +9,9 @@ use tokio::sync::RwLock;
 use crate::adb::AdbClient;
 use crate::error::{Error, Result};
 use crate::heuristics::manifest::HybridManifest;
+use crate::ipc::diagnostics::{new_log_stream_state, LogStreamState};
+use crate::ipc::streaming::{new_ram_stream_state, RamStreamState};
 use crate::ipc::streams::{self, StreamState};
-use crate::ipc::diagnostics::{LogStreamState, new_log_stream_state};
-use crate::ipc::streaming::{RamStreamState, new_ram_stream_state};
 use crate::snapshot::store::SnapshotStore;
 use crate::telemetry::ActionLog;
 
@@ -47,7 +47,9 @@ impl AppState {
         let stream_state = streams::new_state();
         let log_stream = new_log_stream_state();
         let ram_stream = new_ram_stream_state();
-        let telemetry_history = Arc::new(tokio::sync::Mutex::new(crate::ipc::streams::TelemetryHistory::default()));
+        let telemetry_history = Arc::new(tokio::sync::Mutex::new(
+            crate::ipc::streams::TelemetryHistory::default(),
+        ));
 
         // Optionally load the user-downloaded community bloatware list (GPL-3.0,
         // never bundled). Missing file = seed-only mode; safe no-op.

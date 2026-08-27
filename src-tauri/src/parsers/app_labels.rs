@@ -83,15 +83,24 @@ mod tests {
     fn parses_simple_pipe_format() {
         let input = "com.twitter.android|X\ncom.whatsapp|WhatsApp\n";
         let out = AppLabelsResolver.parse(input).unwrap();
-        assert_eq!(out.get("com.twitter.android").map(String::as_str), Some("X"));
-        assert_eq!(out.get("com.whatsapp").map(String::as_str), Some("WhatsApp"));
+        assert_eq!(
+            out.get("com.twitter.android").map(String::as_str),
+            Some("X")
+        );
+        assert_eq!(
+            out.get("com.whatsapp").map(String::as_str),
+            Some("WhatsApp")
+        );
     }
 
     #[test]
     fn falls_back_to_last_segment_when_label_missing() {
         let input = "com.example.something|\ncom.x.y|\n";
         let out = AppLabelsResolver.parse(input).unwrap();
-        assert_eq!(out.get("com.example.something").map(String::as_str), Some("something"));
+        assert_eq!(
+            out.get("com.example.something").map(String::as_str),
+            Some("something")
+        );
         assert_eq!(out.get("com.x.y").map(String::as_str), Some("y"));
     }
 
@@ -114,6 +123,9 @@ mod tests {
     fn label_with_embedded_pipe_keeps_first_segment_only() {
         let input = "com.weird|Name|withPipe\n";
         let out = AppLabelsResolver.parse(input).unwrap();
-        assert_eq!(out.get("com.weird").map(String::as_str), Some("Name|withPipe"));
+        assert_eq!(
+            out.get("com.weird").map(String::as_str),
+            Some("Name|withPipe")
+        );
     }
 }

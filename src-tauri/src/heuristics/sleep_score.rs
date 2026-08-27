@@ -114,7 +114,11 @@ impl<'a> SleepScoreCalc<'a> {
             _ => SleepTier::Bad,
         };
 
-        SleepScore { score, tier, penalties }
+        SleepScore {
+            score,
+            tier,
+            penalties,
+        }
     }
 }
 
@@ -124,7 +128,10 @@ mod tests {
     use crate::parsers::deviceidle::DozeWhitelist;
 
     fn empty_doze() -> DozeWhitelist {
-        DozeWhitelist { user_whitelisted: vec![], system_whitelisted: vec![] }
+        DozeWhitelist {
+            user_whitelisted: vec![],
+            system_whitelisted: vec![],
+        }
     }
 
     #[test]

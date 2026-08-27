@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 pub struct DeviceSerial(pub String);
 
 impl DeviceSerial {
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl std::fmt::Display for DeviceSerial {
@@ -75,15 +77,35 @@ mod tests {
 
     #[test]
     fn compatibility_ignores_patch() {
-        let a = BuildIdentity { sdk_int: 34, security_patch_year: 2026, security_patch_month: 3, fingerprint: "A".into() };
-        let b = BuildIdentity { sdk_int: 34, security_patch_year: 2026, security_patch_month: 5, fingerprint: "B".into() };
+        let a = BuildIdentity {
+            sdk_int: 34,
+            security_patch_year: 2026,
+            security_patch_month: 3,
+            fingerprint: "A".into(),
+        };
+        let b = BuildIdentity {
+            sdk_int: 34,
+            security_patch_year: 2026,
+            security_patch_month: 5,
+            fingerprint: "B".into(),
+        };
         assert!(a.is_compatible_with(&b));
     }
 
     #[test]
     fn compatibility_rejects_sdk_change() {
-        let a = BuildIdentity { sdk_int: 33, security_patch_year: 2026, security_patch_month: 3, fingerprint: "A".into() };
-        let b = BuildIdentity { sdk_int: 34, security_patch_year: 2026, security_patch_month: 3, fingerprint: "B".into() };
+        let a = BuildIdentity {
+            sdk_int: 33,
+            security_patch_year: 2026,
+            security_patch_month: 3,
+            fingerprint: "A".into(),
+        };
+        let b = BuildIdentity {
+            sdk_int: 34,
+            security_patch_year: 2026,
+            security_patch_month: 3,
+            fingerprint: "B".into(),
+        };
         assert!(!a.is_compatible_with(&b));
     }
 }

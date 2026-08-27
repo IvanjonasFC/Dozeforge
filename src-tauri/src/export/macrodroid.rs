@@ -31,8 +31,13 @@ impl MacroDroidExport {
             name: "DozeForge: power profile".to_string(),
             triggers: vec!["device_boot".to_string()],
             actions: vec![
-                MacroDroidAction::RunShellScript { script, use_root: false },
-                MacroDroidAction::DisplayToast { message: "DozeForge profile re-applied".to_string() },
+                MacroDroidAction::RunShellScript {
+                    script,
+                    use_root: false,
+                },
+                MacroDroidAction::DisplayToast {
+                    message: "DozeForge profile re-applied".to_string(),
+                },
             ],
         };
         serde_json::to_string_pretty(&macro_def)

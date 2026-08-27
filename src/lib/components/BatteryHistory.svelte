@@ -2,25 +2,41 @@
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { i18n } from '$stores/i18n.svelte';
+  import { onDeviceReady } from '$utils/deviceLoad.svelte';
+  import { cache, TTL } from '$stores/adb';
   import { parseBatteryHistory, type BatteryEvent } from '$lib/parsers/batteryHistory';
 
   // F8 — Battery Historian (lite). Parsing lives in `$lib/parsers/batteryHistory`
   // (unit-tested); this component renders battery level + temperature, plus
   // screen / charging / doze / wakelock lanes and the top wakelock holders.
 
+  // Seed synchronously from the cached raw dump so re-opening the History tab
+  // paints the last timeline instantly (no empty flash) — premium SWR. Reload
+  // forces a fresh dump.
+  const _seedSerial = deviceStore.selected?.serial ?? '';
+  const _seedRaw = cache.peek<string>('bhistory:' + _seedSerial);
+  const _seed = _seedRaw ? parseBatteryHistory(_seedRaw) : null;
+
   let loading = $state(false);
   let error = $state<string | null>(null);
-  let events = $state<BatteryEvent[]>([]);
-  let total = $state(0);
-  let holders = $state<{ tag: string; ms: number }[]>([]);
-  let rawText = $state('');
+  let events = $state<BatteryEvent[]>(_seed?.events ?? []);
+  let total = $state(_seed && _seed.events.length ? (_seed.events[_seed.events.length - 1]?.t ?? 0) : 0);
+  let holders = $state<{ tag: string; ms: number }[]>(_seed?.holders ?? []);
+  let rawText = $state(_seedRaw ?? '');
   let showRaw = $state(false);
 
-  async function load() {
-    if (!deviceStore.selected) return;
-    loading = true; error = null; events = []; holders = []; showRaw = false;
+  async function load(force = false) {
+    const dev = deviceStore.selected;
+    if (!dev || dev.state !== 'device') return;
+    const key = 'bhistory:' + dev.serial;
+    if (force) cache.invalidate(key);
+    // Skeleton only when nothing is cached — re-entering the tab within the TTL
+    // renders instantly (stale-while-revalidate).
+    loading = cache.peek(key) === null;
+    error = null; showRaw = false;
     try {
-      const raw = await api.runShell(deviceStore.selected.serial, 'dumpsys batterystats --history');
+      const raw = await cache.getOrFetch(key, TTL.medium, () =>
+        api.runShell(dev.serial, 'dumpsys batterystats --history'));
       rawText = raw;
       const res = parseBatteryHistory(raw);
       events = res.events;
@@ -37,6 +53,10 @@
       loading = false;
     }
   }
+
+  // Auto-load when the History tab is opened (this component only mounts then)
+  // and on device change; the cached result keeps re-entries instant.
+  onDeviceReady(() => load());
 
 
   // ---- Rendering helpers ----
@@ -94,8 +114,8 @@
       <h3>{i18n.t('Battery timeline')}</h3>
       <p class="muted small">{i18n.t('Battery level, temperature, screen, charging, doze and wakelocks over the last charge cycle.')}</p>
     </div>
-    <button class="primary" onclick={load} disabled={loading || !deviceStore.selected}>
-      {loading ? i18n.t('Loading…') : i18n.t('Load history')}
+    <button class="primary" onclick={() => load(true)} disabled={loading || !deviceStore.selected}>
+      {loading ? i18n.t('Loading…') : i18n.t('Reload')}
     </button>
   </div>
 

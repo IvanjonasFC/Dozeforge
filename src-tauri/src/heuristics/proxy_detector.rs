@@ -44,8 +44,12 @@ pub fn rank(
         };
 
         let entry = by_pkg.entry(target.clone()).or_insert(CulpritRanking {
-            package: target, wakelock_ms: 0, wakeup_count: 0, job_count: 0,
-            redirected_from_proxy: redirected, score: 0.0,
+            package: target,
+            wakelock_ms: 0,
+            wakeup_count: 0,
+            job_count: 0,
+            redirected_from_proxy: redirected,
+            score: 0.0,
         });
         entry.wakelock_ms = entry.wakelock_ms.saturating_add(wl.total_ms);
     }
@@ -53,8 +57,12 @@ pub fn rank(
     for a in alarms {
         let pkg = a.triggering_package.clone();
         let entry = by_pkg.entry(pkg.clone()).or_insert(CulpritRanking {
-            package: pkg, wakelock_ms: 0, wakeup_count: 0, job_count: 0,
-            redirected_from_proxy: None, score: 0.0,
+            package: pkg,
+            wakelock_ms: 0,
+            wakeup_count: 0,
+            job_count: 0,
+            redirected_from_proxy: None,
+            score: 0.0,
         });
         entry.wakeup_count = entry.wakeup_count.saturating_add(a.wake_count);
     }
@@ -62,21 +70,28 @@ pub fn rank(
     for j in jobs {
         let pkg = j.package.clone();
         let entry = by_pkg.entry(pkg.clone()).or_insert(CulpritRanking {
-            package: pkg, wakelock_ms: 0, wakeup_count: 0, job_count: 0,
-            redirected_from_proxy: None, score: 0.0,
+            package: pkg,
+            wakelock_ms: 0,
+            wakeup_count: 0,
+            job_count: 0,
+            redirected_from_proxy: None,
+            score: 0.0,
         });
         entry.job_count = entry.job_count.saturating_add(j.job_count);
     }
 
     for entry in by_pkg.values_mut() {
         let wl_minutes = (entry.wakelock_ms as f64) / 60_000.0;
-        entry.score = wl_minutes * 1.0
-            + (entry.wakeup_count as f64) * 0.5
-            + (entry.job_count as f64) * 0.2;
+        entry.score =
+            wl_minutes * 1.0 + (entry.wakeup_count as f64) * 0.5 + (entry.job_count as f64) * 0.2;
     }
 
     let mut out: Vec<CulpritRanking> = by_pkg.into_values().collect();
-    out.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     out
 }
 

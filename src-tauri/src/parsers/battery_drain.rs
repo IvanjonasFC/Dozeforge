@@ -179,7 +179,13 @@ impl Parser for BatteryDrainParser {
                 0.0
             };
 
-            let verdict = classify(drain_mah, drain_share, &breakdown, has_live_wakelock, is_zombie);
+            let verdict = classify(
+                drain_mah,
+                drain_share,
+                &breakdown,
+                has_live_wakelock,
+                is_zombie,
+            );
 
             out.entries.push(AppDrainEntry {
                 package,
@@ -205,7 +211,11 @@ impl Parser for BatteryDrainParser {
         });
         out.entries.dedup_by_key(|e| e.uid);
 
-        out.entries.sort_by(|a, b| b.drain_mah.partial_cmp(&a.drain_mah).unwrap_or(std::cmp::Ordering::Equal));
+        out.entries.sort_by(|a, b| {
+            b.drain_mah
+                .partial_cmp(&a.drain_mah)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         // When the device is charging / just fully charged, batterystats reports
         // a ~0 "Computed drain", which would flatten every share bar to 0%. Fall
@@ -390,9 +400,19 @@ mod tests {
         let out = a15_parser().parse(A15_FORMAT).unwrap();
         assert_eq!(out.capacity_mah, Some(4716));
         assert!((out.computed_drain_mah - 1356.0).abs() < 0.001);
-        let fg = out.entries.iter().find(|e| e.uid == 10_379).expect("uppercase UID u0a379 parsed");
+        let fg = out
+            .entries
+            .iter()
+            .find(|e| e.uid == 10_379)
+            .expect("uppercase UID u0a379 parsed");
         assert!((fg.drain_mah - 153.0).abs() < 0.001);
-        assert_eq!(out.entries.iter().find(|e| e.uid == 1000).map(|e| e.drain_mah), Some(48.6));
+        assert_eq!(
+            out.entries
+                .iter()
+                .find(|e| e.uid == 1000)
+                .map(|e| e.drain_mah),
+            Some(48.6)
+        );
     }
 
     #[test]
@@ -456,7 +476,10 @@ mod tests {
         // Exactly two real entries; no duplicate UIDs.
         assert_eq!(out.entries.len(), 2);
         let count_1051 = out.entries.iter().filter(|e| e.uid == 1051).count();
-        assert_eq!(count_1051, 1, "UID 1051 must appear once, not leak from the packet section");
+        assert_eq!(
+            count_1051, 1,
+            "UID 1051 must appear once, not leak from the packet section"
+        );
         // The value must be the drain (301), not the packet-section number (113).
         let e = out.entries.iter().find(|e| e.uid == 1051).unwrap();
         assert!((e.drain_mah - 301.0).abs() < 0.001);

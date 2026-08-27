@@ -182,7 +182,7 @@ Statistics since last charge:
     fn parses_pixel_sample() {
         let t = SleepTimelineParser.parse(PIXEL_SAMPLE).expect("parse ok");
         // screen_off_realtime ≈ 2d 1h 13m 56s 891ms
-        let expected_so_rt = (2 * 86_400 + 1 * 3600 + 13 * 60 + 56) * 1000 + 891;
+        let expected_so_rt = (2 * 86_400 + 3600 + 13 * 60 + 56) * 1000 + 891;
         assert_eq!(t.screen_off_realtime_ms, expected_so_rt);
         // screen_off_uptime ≈ 8h 5m 9s 12ms
         let expected_so_ut = (8 * 3600 + 5 * 60 + 9) * 1000 + 12;

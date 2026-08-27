@@ -1,13 +1,35 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { i18n } from '$stores/i18n.svelte';
   import Skeleton from '$components/Skeleton.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import AdvancedTweaks from '$components/AdvancedTweaks.svelte';
+  import { cache, TTL } from '$stores/adb';
 
-  type Tab = 'diag' | 'tweaks' | 'root' | 'props' | 'io';
-  let activeTab = $state<Tab>('diag');
+  type Tab = 'diag' | 'tweaks' | 'advanced' | 'root' | 'props' | 'io';
+  // Allow deep-linking to a tab via ?tab= (e.g. the command palette / the old
+  // /tweaks route both open System → Advanced).
+  const tabParam = page.url.searchParams.get('tab');
+  const initialTab: Tab =
+    tabParam === 'tweaks' || tabParam === 'advanced' || tabParam === 'root' || tabParam === 'props' || tabParam === 'io'
+      ? tabParam
+      : 'diag';
+  let activeTab = $state<Tab>(initialTab);
+
+  // Keep the tab in sync when ?tab= changes while this page is already mounted
+  // (e.g. the command palette jumps straight to Advanced from another page).
+  let lastTabParam = tabParam;
+  $effect(() => {
+    const p = page.url.searchParams.get('tab');
+    if (p && p !== lastTabParam) {
+      lastTabParam = p;
+      if (p === 'diag' || p === 'tweaks' || p === 'advanced' || p === 'root' || p === 'props' || p === 'io') {
+        activeTab = p;
+      }
+    }
+  });
 
   const dev = $derived(deviceStore.selected);
   const ready = $derived(dev?.state === 'device');
@@ -272,6 +294,7 @@
 <div class="tabs">
   <button class:active={activeTab === 'diag'} onclick={() => activeTab = 'diag'}>{i18n.t('Diagnostics')}</button>
   <button class:active={activeTab === 'tweaks'} onclick={() => activeTab = 'tweaks'}>{i18n.t('Quick tweaks')}</button>
+  <button class:active={activeTab === 'advanced'} onclick={() => activeTab = 'advanced'}>{i18n.t('Advanced')}</button>
   <button class:active={activeTab === 'root'} onclick={() => activeTab = 'root'}>{i18n.t('Root')} <span class="root-tag">root</span></button>
   <button class:active={activeTab === 'props'} onclick={() => activeTab = 'props'}>{i18n.t('Build Props')}</button>
   <button class:active={activeTab === 'io'} onclick={() => activeTab = 'io'}>{i18n.t('Storage I/O')} <span class="root-tag">root</span></button>
@@ -392,6 +415,9 @@
       </div>
     </div>
 
+  {:else if activeTab === 'advanced'}
+    <AdvancedTweaks />
+
   {:else if activeTab === 'root'}
     {#if hasRoot === null}
       <div class="card p-card"><Skeleton lines={4} /></div>
@@ -506,7 +532,7 @@
           <table class="data-table">
             <thead><tr><th>{i18n.t('UID')}</th><th>{i18n.t('FG Read')}</th><th>{i18n.t('FG Write')}</th><th>{i18n.t('BG Read')}</th><th>{i18n.t('BG Write')}</th></tr></thead>
             <tbody>
-              {#each ioStats.slice().sort((a, b) => (b.bg_write_bytes + b.fg_write_bytes) - (a.bg_write_bytes + a.fg_write_bytes)).slice(0, 50) as stat (stat.uid)}
+              {#each ioStats.slice().sort((a, b) => (b.bg_write_bytes + b.fg_write_bytes) - (a.bg_write_bytes + a.fg_write_bytes)).slice(0, 50) as stat, i (i)}
                 <tr>
                   <td class="mono">{stat.uid}</td>
                   <td class="mono">{(stat.fg_read_bytes / 1048576).toFixed(1)} MB</td>

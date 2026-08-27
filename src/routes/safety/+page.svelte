@@ -3,7 +3,7 @@
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
   import { snapshotStore } from '$stores/snapshots.svelte';
-  import { cache } from '$stores/cache.svelte';
+  import { cache } from '$stores/adb';
   import { i18n } from '$stores/i18n.svelte';
   import { formatTimestamp } from '$utils/format';
   import type { Profile, ProfilePreview, OptimizationReport, RollbackReport } from '$types';
@@ -153,7 +153,7 @@
         </button>
         {#if showExcluded}
           <ul class="excluded">
-            {#each preview.excluded_packages as [pkg, reason] (pkg)}
+            {#each preview.excluded_packages as [pkg, reason], i (i)}
               <li><span class="mono">{pkg}</span> <span class="muted">— {reason}</span></li>
             {/each}
           </ul>

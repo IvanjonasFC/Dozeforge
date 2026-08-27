@@ -8,10 +8,8 @@ use crate::error::Result;
 use super::{LiveWakelock, PackageName, Parser};
 
 static WL_ROW: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(
-        r"(?P<flags>\w+_WAKE_LOCK)\s+'(?P<tag>[^']*)'\s*(?:\(uid=(?P<uid>\d+)\s+pid=\d+\))?",
-    )
-    .unwrap()
+    Regex::new(r"(?P<flags>\w+_WAKE_LOCK)\s+'(?P<tag>[^']*)'\s*(?:\(uid=(?P<uid>\d+)\s+pid=\d+\))?")
+        .unwrap()
 });
 
 pub struct PowerParser;
@@ -31,7 +29,9 @@ impl Parser for PowerParser {
             if inside && line.trim_start().starts_with("Suspend Blockers:") {
                 break;
             }
-            if !inside { continue; }
+            if !inside {
+                continue;
+            }
             if let Some(caps) = WL_ROW.captures(line) {
                 out.push(LiveWakelock {
                     tag: caps["tag"].to_string(),

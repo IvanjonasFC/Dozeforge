@@ -13,12 +13,23 @@
  * user opens a page within the TTL window, data renders instantly.
  */
 
-import { adbGate } from './adbGate.svelte';
+import { adbGate } from './gate.svelte';
 
 interface Entry<T> {
   value: T;
   fetchedAt: number;
   ttlMs: number;
+}
+
+/** A fetch currently in flight, plus a hook to promote it to foreground. */
+interface InFlight {
+  promise: Promise<unknown>;
+  /**
+   * Called when a foreground caller joins a background request: it skips the
+   * gate's idle wait and re-accounts the fetch as high-priority. No-op once the
+   * request is already promoted or has settled.
+   */
+  promote: () => void;
 }
 
 class CacheStore {
@@ -30,7 +41,7 @@ class CacheStore {
   // In-flight fetches keyed by cache key. Guarantees single-flight: concurrent
   // callers for the same key (e.g. background warmup + a page navigation) share
   // one request instead of hammering ADB with duplicates.
-  private inflight = new Map<string, Promise<unknown>>();
+  private inflight = new Map<string, InFlight>();
 
   /**
    * Returns cached value if fresh, otherwise fetches and stores.
@@ -54,15 +65,34 @@ class CacheStore {
       return entry.value;
     }
     // Coalesce concurrent misses for the same key into a single request.
-    const existing = this.inflight.get(key) as Promise<T> | undefined;
-    if (existing) return existing;
+    const existing = this.inflight.get(key);
+    if (existing) {
+      // A foreground caller joining a background request promotes it, so the
+      // user's navigation never waits behind the gate's idle/quiet window.
+      if (opts?.background !== true) existing.promote();
+      return existing.promise as Promise<T>;
+    }
 
     const background = opts?.background === true;
+    // `promoted` = this request currently holds a foreground slot on the gate,
+    // so begin()/end() stay balanced. Foreground requests start promoted.
+    let promoted = !background;
+    let settled = false;
+    let signalPromote: (() => void) | null = null;
+    const promoteSignal = new Promise<void>((resolve) => { signalPromote = resolve; });
+    const promote = (): void => {
+      if (promoted || settled) return;
+      promoted = true;
+      adbGate.begin();     // re-account this fetch as foreground priority
+      signalPromote?.();   // stop waiting for the channel to be idle
+    };
+
     const request = (async () => {
-      // Priority gate: background warmup waits for the channel to be idle;
-      // foreground work claims priority so the warmer steps aside for it.
+      // Priority gate: background warmup waits for the channel to be idle —
+      // unless a foreground caller promotes it first. Foreground work claims a
+      // slot immediately so the warmer steps aside for it.
       if (background) {
-        await adbGate.whenIdle();
+        await Promise.race([adbGate.whenIdle(), promoteSignal]);
       } else {
         adbGate.begin();
       }
@@ -72,12 +102,13 @@ class CacheStore {
         this.bumpCounter++;
         return value;
       } finally {
-        if (!background) adbGate.end();
+        settled = true;
+        if (promoted) adbGate.end();
         // Whether it resolved or threw, the request is no longer in flight.
         this.inflight.delete(key);
       }
     })();
-    this.inflight.set(key, request);
+    this.inflight.set(key, { promise: request, promote });
     return request;
   }
 

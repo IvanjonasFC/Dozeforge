@@ -25,7 +25,8 @@ fn batterystats_api34_aggregates_pwl_by_uid() {
     let parser = BatteryStatsParser::for_api(34);
     let out = parser.parse(&input).expect("parse ok");
     assert!(!out.is_empty());
-    let spam = out.iter()
+    let spam = out
+        .iter()
         .find(|e| e.package.as_str() == "com.example.spammer")
         .expect("spammer present");
     assert!(spam.total_ms > 5_000_000);
@@ -37,7 +38,9 @@ fn alarm_api34_credits_owner_not_target() {
     let input = fixture("dumpsys_alarm_api34.txt");
     let parser = AlarmParser;
     let out = parser.parse(&input).expect("parse ok");
-    let spam = out.iter().find(|a| a.triggering_package.as_str() == "com.example.spammer");
+    let spam = out
+        .iter()
+        .find(|a| a.triggering_package.as_str() == "com.example.spammer");
     assert!(spam.is_some(), "spammer must be present");
     assert!(spam.unwrap().wake_count >= 2);
 }
@@ -47,7 +50,8 @@ fn jobscheduler_api34_counts_by_package() {
     let input = fixture("dumpsys_jobscheduler_api34.txt");
     let parser = JobSchedulerParser;
     let out = parser.parse(&input).expect("parse ok");
-    let spam = out.iter()
+    let spam = out
+        .iter()
         .find(|j| j.package.as_str() == "com.example.spammer")
         .expect("spammer present");
     assert_eq!(spam.job_count, 3);
@@ -59,7 +63,9 @@ fn end_to_end_culprit_ranking_redirects_gms_proxy() {
     let bs = BatteryStatsParser::for_api(34)
         .parse(&fixture("batterystats_api34.txt"))
         .unwrap();
-    let alarms = AlarmParser.parse(&fixture("dumpsys_alarm_api34.txt")).unwrap();
+    let alarms = AlarmParser
+        .parse(&fixture("dumpsys_alarm_api34.txt"))
+        .unwrap();
     let jobs = JobSchedulerParser
         .parse(&fixture("dumpsys_jobscheduler_api34.txt"))
         .unwrap();

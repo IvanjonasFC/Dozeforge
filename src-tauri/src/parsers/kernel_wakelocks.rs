@@ -40,8 +40,8 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::parsers::Parser;
 use crate::parsers::sleep_timeline::duration_to_ms;
+use crate::parsers::Parser;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KernelWakelock {
@@ -104,13 +104,22 @@ impl Parser for KernelWakelocksParser {
         for caps in KW_LINE.captures_iter(scope) {
             let name = caps["name"].trim().to_string();
             let total_ms = duration_to_ms(&caps["dur"]);
-            let count: u64 = caps.name("cnt").and_then(|m| m.as_str().parse().ok()).unwrap_or(0);
+            let count: u64 = caps
+                .name("cnt")
+                .and_then(|m| m.as_str().parse().ok())
+                .unwrap_or(0);
             let explanation = classify(&name);
             let severity = severity_for(total_ms);
-            out.push(KernelWakelock { name, total_ms, count, explanation, severity });
+            out.push(KernelWakelock {
+                name,
+                total_ms,
+                count,
+                explanation,
+                severity,
+            });
         }
 
-        out.sort_by(|a, b| b.total_ms.cmp(&a.total_ms));
+        out.sort_by_key(|b| std::cmp::Reverse(b.total_ms));
         Ok(out)
     }
 }
@@ -153,9 +162,15 @@ impl KernelWakelocksParser {
             }
             let explanation = classify(&name);
             let severity = severity_for(total_ms);
-            out.push(KernelWakelock { name, total_ms, count: wakeup_count, explanation, severity });
+            out.push(KernelWakelock {
+                name,
+                total_ms,
+                count: wakeup_count,
+                explanation,
+                severity,
+            });
         }
-        out.sort_by(|a, b| b.total_ms.cmp(&a.total_ms));
+        out.sort_by_key(|b| std::cmp::Reverse(b.total_ms));
         out
     }
 }
@@ -274,7 +289,9 @@ mod tests {
 
     #[test]
     fn parses_wakeup_reason_form_api_34() {
-        let out = KernelWakelocksParser.parse(SAMPLE_WAKEUP_REASON_FORM).unwrap();
+        let out = KernelWakelocksParser
+            .parse(SAMPLE_WAKEUP_REASON_FORM)
+            .unwrap();
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].name, "wlan_rx_wake");
         assert_eq!(out[0].count, 12847);

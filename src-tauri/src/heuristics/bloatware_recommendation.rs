@@ -70,7 +70,8 @@ pub fn recommend(verdict: &PackageVerdict) -> BloatwareRecommendation {
         };
     }
 
-    let (category, mut recommendation, base_notes) = classify_by_name(&verdict.package, verdict.tier);
+    let (category, mut recommendation, base_notes) =
+        classify_by_name(&verdict.package, verdict.tier);
     let mut notes = base_notes.to_string();
     let mut community_verified = false;
 
@@ -113,10 +114,15 @@ fn classify_by_name(
     let lower = pkg.to_ascii_lowercase();
 
     // Google / GMS - never touch core services.
-    if matches_any(&lower, &[
-        "com.google.android.gsf", "com.google.android.gms",
-        "com.android.vending", "com.google.android.gsf.login",
-    ]) {
+    if matches_any(
+        &lower,
+        &[
+            "com.google.android.gsf",
+            "com.google.android.gms",
+            "com.android.vending",
+            "com.google.android.gsf.login",
+        ],
+    ) {
         return (None, Recommendation::DoNotTouch,
             "Google Play Services / Play Store. Required for push notifications, login, and most apps.");
     }
@@ -134,24 +140,39 @@ fn classify_by_name(
         return (Some(BloatCategory::GoogleAds), Recommendation::PreinstalledBloat,
             "Google ads / partner setup. Safe to disable; you'll keep seeing ads served by app developers, just not Google's measurement.");
     }
-    if matches_any(&lower, &[
-        "com.google.android.apps.photos", "com.google.android.apps.docs",
-        "com.google.android.youtube", "com.google.android.apps.youtube.music",
-        "com.google.android.apps.maps", "com.google.android.apps.tachyon",
-        "com.google.android.apps.messaging", "com.google.android.gm",
-        "com.google.android.calendar", "com.google.android.keep",
-        "com.google.android.apps.subscriptions.red", "com.google.android.apps.wellbeing",
-        "com.google.android.videos", "com.google.android.apps.books",
-        "com.google.android.apps.podcasts", "com.google.android.apps.fitness",
-        "com.google.android.apps.turbo", "com.google.android.contacts",
-        "com.google.android.apps.nbu.files",
-    ]) {
+    if matches_any(
+        &lower,
+        &[
+            "com.google.android.apps.photos",
+            "com.google.android.apps.docs",
+            "com.google.android.youtube",
+            "com.google.android.apps.youtube.music",
+            "com.google.android.apps.maps",
+            "com.google.android.apps.tachyon",
+            "com.google.android.apps.messaging",
+            "com.google.android.gm",
+            "com.google.android.calendar",
+            "com.google.android.keep",
+            "com.google.android.apps.subscriptions.red",
+            "com.google.android.apps.wellbeing",
+            "com.google.android.videos",
+            "com.google.android.apps.books",
+            "com.google.android.apps.podcasts",
+            "com.google.android.apps.fitness",
+            "com.google.android.apps.turbo",
+            "com.google.android.contacts",
+            "com.google.android.apps.nbu.files",
+        ],
+    ) {
         return (Some(BloatCategory::GoogleOptionalApps), Recommendation::PreinstalledBloat,
             "Google optional app. Disabling stops it from running and frees background resources; you can still install it from the Play Store later.");
     }
 
     // Samsung One UI.
-    if lower.contains(".bixby") || lower.contains("samsung.android.bixby") || lower == "com.samsung.android.app.spage" {
+    if lower.contains(".bixby")
+        || lower.contains("samsung.android.bixby")
+        || lower == "com.samsung.android.app.spage"
+    {
         return (Some(BloatCategory::SamsungBixby), Recommendation::PreinstalledBloat,
             "Samsung Bixby (voice + home page). Disable if you don't use it; reduces background services and frees the side-key.");
     }
@@ -172,15 +193,24 @@ fn classify_by_name(
         || lower == "com.sec.android.app.shealth"
         || lower.starts_with("com.samsung.android.spay")
     {
-        return (Some(BloatCategory::SamsungOptionalApps), Recommendation::PreinstalledBloat,
-            "Samsung optional app. Disable if unused; rest of One UI is unaffected.");
+        return (
+            Some(BloatCategory::SamsungOptionalApps),
+            Recommendation::PreinstalledBloat,
+            "Samsung optional app. Disable if unused; rest of One UI is unaffected.",
+        );
     }
 
     // Xiaomi MIUI / HyperOS.
-    if matches_any(&lower, &[
-        "com.miui.msa.global", "com.miui.systemadsolution",
-        "com.miui.analytics", "com.miui.daemon", "com.xiaomi.glgm",
-    ]) {
+    if matches_any(
+        &lower,
+        &[
+            "com.miui.msa.global",
+            "com.miui.systemadsolution",
+            "com.miui.analytics",
+            "com.miui.daemon",
+            "com.xiaomi.glgm",
+        ],
+    ) {
         return (Some(BloatCategory::XiaomiAds), Recommendation::PreinstalledBloat,
             "Xiaomi MSA ads / analytics. Highly recommended to disable; this is the main source of ads in MIUI/HyperOS system menus.");
     }
@@ -194,12 +224,18 @@ fn classify_by_name(
 
     // OnePlus / Oppo / Vivo / Realme.
     if lower.starts_with("com.oneplus.") || lower.starts_with("net.oneplus.") {
-        return (Some(BloatCategory::OnePlusOptionalApps), Recommendation::PreinstalledBloat,
-            "OnePlus optional app. Disable if unused; OxygenOS core stays intact.");
+        return (
+            Some(BloatCategory::OnePlusOptionalApps),
+            Recommendation::PreinstalledBloat,
+            "OnePlus optional app. Disable if unused; OxygenOS core stays intact.",
+        );
     }
-    if lower.starts_with("com.coloros.") || lower.starts_with("com.heytap.")
-        || lower.starts_with("com.oppo.") || lower.starts_with("com.realme.")
-        || lower.starts_with("com.vivo.") || lower.starts_with("com.bbk.")
+    if lower.starts_with("com.coloros.")
+        || lower.starts_with("com.heytap.")
+        || lower.starts_with("com.oppo.")
+        || lower.starts_with("com.realme.")
+        || lower.starts_with("com.vivo.")
+        || lower.starts_with("com.bbk.")
     {
         return (Some(BloatCategory::OppoVivoOptionalApps), Recommendation::PreinstalledBloat,
             "OPPO / Realme / Vivo optional app. Safe to disable individually; the launcher and dialer remain.");
@@ -207,51 +243,103 @@ fn classify_by_name(
 
     // Huawei / Honor.
     if lower.starts_with("com.huawei.") || lower.starts_with("com.hihonor.") {
-        return (Some(BloatCategory::HuaweiOptionalApps), Recommendation::PreinstalledBloat,
-            "Huawei / Honor optional app. Safe to disable; HMS Core (if present) stays untouched.");
+        return (
+            Some(BloatCategory::HuaweiOptionalApps),
+            Recommendation::PreinstalledBloat,
+            "Huawei / Honor optional app. Safe to disable; HMS Core (if present) stays untouched.",
+        );
     }
 
     // Motorola / Sony / Asus / Lenovo.
-    if lower.starts_with("com.motorola.") || lower.starts_with("com.lenovo.")
-        || lower.starts_with("com.sonyericsson.") || lower.starts_with("com.sony.")
+    if lower.starts_with("com.motorola.")
+        || lower.starts_with("com.lenovo.")
+        || lower.starts_with("com.sonyericsson.")
+        || lower.starts_with("com.sony.")
         || lower.starts_with("com.asus.")
     {
-        return (Some(BloatCategory::MotorolaOptionalApps), Recommendation::PreinstalledBloat,
-            "OEM optional app (Motorola / Sony / Asus / Lenovo). Safe to disable individually.");
+        return (
+            Some(BloatCategory::MotorolaOptionalApps),
+            Recommendation::PreinstalledBloat,
+            "OEM optional app (Motorola / Sony / Asus / Lenovo). Safe to disable individually.",
+        );
     }
 
     // Carrier apps - extra care because of VoLTE / Wi-Fi calling.
-    if matches_any(&lower, &[
-        "com.vzw.", "com.att.", "com.tmobile.", "com.sprint.",
-        "com.vodafone.", "com.movistar.", "com.orange.", "com.telefonica.",
-        "com.verizon.", "com.uscc.", "com.rogers.", "com.bell.",
-        "com.telstra.", "com.docomo.", "com.softbank.", "com.kt.",
-    ]) || lower.contains("carrier") || lower.contains("operator")
+    if matches_any(
+        &lower,
+        &[
+            "com.vzw.",
+            "com.att.",
+            "com.tmobile.",
+            "com.sprint.",
+            "com.vodafone.",
+            "com.movistar.",
+            "com.orange.",
+            "com.telefonica.",
+            "com.verizon.",
+            "com.uscc.",
+            "com.rogers.",
+            "com.bell.",
+            "com.telstra.",
+            "com.docomo.",
+            "com.softbank.",
+            "com.kt.",
+        ],
+    ) || lower.contains("carrier")
+        || lower.contains("operator")
     {
         return (Some(BloatCategory::CarrierApps), Recommendation::SystemUseWithCare,
             "Carrier app. Disabling can break Wi-Fi calling, VoLTE, visual voicemail, or carrier billing. Check before disabling if you depend on these features.");
     }
 
     // Pre-loaded social / partner apps.
-    if matches_any(&lower, &[
-        "com.facebook.katana", "com.facebook.system", "com.facebook.appmanager",
-        "com.facebook.services", "com.instagram.android", "com.zhiliaoapp.musically",
-        "com.ss.android.ugc.trill", "com.twitter.android", "com.snapchat.android",
-    ]) {
+    if matches_any(
+        &lower,
+        &[
+            "com.facebook.katana",
+            "com.facebook.system",
+            "com.facebook.appmanager",
+            "com.facebook.services",
+            "com.instagram.android",
+            "com.zhiliaoapp.musically",
+            "com.ss.android.ugc.trill",
+            "com.twitter.android",
+            "com.snapchat.android",
+        ],
+    ) {
         return (Some(BloatCategory::PreloadedSocial), Recommendation::SafeToDisable,
             "Pre-loaded social app. Safe to disable; reinstall from Play Store if you ever want it back.");
     }
-    if matches_any(&lower, &[
-        "com.microsoft.skydrive", "com.linkedin.android",
-        "com.microsoft.office.officehubrow", "com.microsoft.office.outlook",
-        "com.microsoft.teams", "com.microsoft.bing",
-    ]) {
-        return (Some(BloatCategory::PreloadedMicrosoft), Recommendation::SafeToDisable,
-            "Pre-loaded Microsoft app. Safe to disable; available on the Play Store.");
+    if matches_any(
+        &lower,
+        &[
+            "com.microsoft.skydrive",
+            "com.linkedin.android",
+            "com.microsoft.office.officehubrow",
+            "com.microsoft.office.outlook",
+            "com.microsoft.teams",
+            "com.microsoft.bing",
+        ],
+    ) {
+        return (
+            Some(BloatCategory::PreloadedMicrosoft),
+            Recommendation::SafeToDisable,
+            "Pre-loaded Microsoft app. Safe to disable; available on the Play Store.",
+        );
     }
-    if matches_any(&lower, &["com.netflix.mediaclient", "com.netflix.partner.activation", "com.spotify.music"]) {
-        return (Some(BloatCategory::PreloadedNetflix), Recommendation::SafeToDisable,
-            "Pre-loaded streaming app. Safe to disable; reinstall from Play Store if needed.");
+    if matches_any(
+        &lower,
+        &[
+            "com.netflix.mediaclient",
+            "com.netflix.partner.activation",
+            "com.spotify.music",
+        ],
+    ) {
+        return (
+            Some(BloatCategory::PreloadedNetflix),
+            Recommendation::SafeToDisable,
+            "Pre-loaded streaming app. Safe to disable; reinstall from Play Store if needed.",
+        );
     }
 
     // Fallback by tier.
@@ -296,7 +384,8 @@ impl BloatPreset {
         match self {
             Self::DebloatGoogle => &[GoogleOptionalApps, GoogleAssistant],
             Self::DebloatOem => &[
-                SamsungOptionalApps, SamsungBixby,
+                SamsungOptionalApps,
+                SamsungBixby,
                 XiaomiOptionalApps,
                 OnePlusOptionalApps,
                 OppoVivoOptionalApps,
@@ -376,14 +465,20 @@ mod tests {
 
     #[test]
     fn detects_google_optional() {
-        let r = recommend(&verdict("com.google.android.apps.photos", RiskTier::Elevated));
+        let r = recommend(&verdict(
+            "com.google.android.apps.photos",
+            RiskTier::Elevated,
+        ));
         assert_eq!(r.recommendation, Recommendation::PreinstalledBloat);
         assert_eq!(r.category, Some(BloatCategory::GoogleOptionalApps));
     }
 
     #[test]
     fn detects_samsung_bixby() {
-        let r = recommend(&verdict("com.samsung.android.bixby.agent", RiskTier::Elevated));
+        let r = recommend(&verdict(
+            "com.samsung.android.bixby.agent",
+            RiskTier::Elevated,
+        ));
         assert_eq!(r.category, Some(BloatCategory::SamsungBixby));
     }
 
@@ -437,8 +532,14 @@ mod tests {
     #[test]
     fn preset_filters_categories() {
         let recs = vec![
-            recommend(&verdict("com.google.android.apps.photos", RiskTier::Elevated)),
-            recommend(&verdict("com.samsung.android.bixby.agent", RiskTier::Elevated)),
+            recommend(&verdict(
+                "com.google.android.apps.photos",
+                RiskTier::Elevated,
+            )),
+            recommend(&verdict(
+                "com.samsung.android.bixby.agent",
+                RiskTier::Elevated,
+            )),
             recommend(&verdict("com.random.app", RiskTier::Moderate)),
         ];
         let google = packages_for_preset(BloatPreset::DebloatGoogle, &recs);

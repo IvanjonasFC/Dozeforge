@@ -34,6 +34,7 @@ import type {
   ProcessSnapshot,
   Profile,
   ProfilePreview,
+  AppComponent,
   RollbackReport,
   SleepScore,
   SnapshotMeta,
@@ -306,6 +307,12 @@ export const api = {
   simulateUnplug: (serial: string, unplug: boolean) =>
     call<void>('simulate_unplug', { serial, unplug }),
 
+  listAppComponents: (serial: string, pkg: string) =>
+    call<AppComponent[]>('list_app_components', { serial, package: pkg }),
+
+  setComponentEnabled: (serial: string, pkg: string, component: string, enabled: boolean) =>
+    call<void>('set_component_enabled', { serial, package: pkg, component, enabled }),
+
   // ---- V2.9: Buckets & App Actions ----
   getAllStandbyBuckets: (serial: string) =>
     call<{ package: string, bucket: string }[]>('get_all_standby_buckets', { serial }),
@@ -340,9 +347,6 @@ export const api = {
 
   disableRamPlus: (serial: string) =>
     call<void>('disable_ram_plus', { serial }),
-
-  forceRefreshRate: (serial: string, rate: string) =>
-    call<void>('force_refresh_rate', { serial, rate }),
 
   setHeadsUpNotifications: (serial: string, enabled: boolean) =>
     call<void>('set_heads_up_notifications', { serial, enabled }),

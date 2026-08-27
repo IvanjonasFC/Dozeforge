@@ -2,7 +2,7 @@
   import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
   import { i18n } from '$stores/i18n.svelte';
   import { toast } from '$stores/toast.svelte';
   import Skeleton from '$components/Skeleton.svelte';
@@ -496,7 +496,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each visibleInventory as p (p.package)}
+              {#each visibleInventory as p, i (i)}
                 <tr class:selected={selected.has(p.package)} onclick={() => appModalStore.open(p.package)}>
                   <td>
                     <input

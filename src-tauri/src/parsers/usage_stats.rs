@@ -23,15 +23,11 @@ pub struct UsageEntry {
 }
 
 /// `package=com.example.app` ... `lastTimeUsed="2026-05-22 12:15:33"` ... `totalTimeUsed="00:23:45"`
-static PACKAGE_LINE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r#"package=(?P<pkg>[\w.]+)"#).unwrap()
-});
-static LAST_USED_LINE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r#"lastTimeUsed="(?P<ts>[\d\-: ]+)""#).unwrap()
-});
-static TOTAL_USED_LINE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r#"totalTimeUsed="(?P<dur>[\d:]+)""#).unwrap()
-});
+static PACKAGE_LINE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"package=(?P<pkg>[\w.]+)"#).unwrap());
+static LAST_USED_LINE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r#"lastTimeUsed="(?P<ts>[\d\-: ]+)""#).unwrap());
+static TOTAL_USED_LINE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r#"totalTimeUsed="(?P<dur>[\d:]+)""#).unwrap());
 
 pub struct UsageStatsParser;
 
@@ -46,7 +42,9 @@ impl UsageStatsParser {
         let mut entries: HashMap<String, UsageEntry> = HashMap::new();
 
         for line in input.lines() {
-            let Some(pkg_match) = PACKAGE_LINE.captures(line) else { continue };
+            let Some(pkg_match) = PACKAGE_LINE.captures(line) else {
+                continue;
+            };
             let pkg = pkg_match["pkg"].to_string();
 
             let last_time_used = LAST_USED_LINE
@@ -115,14 +113,20 @@ In-memory daily stats
 "#;
         let out = UsageStatsParser::parse(input).unwrap();
         assert_eq!(out.len(), 2);
-        let spammer = out.iter().find(|e| e.package.as_str() == "com.example.spammer").unwrap();
+        let spammer = out
+            .iter()
+            .find(|e| e.package.as_str() == "com.example.spammer")
+            .unwrap();
         assert!(spammer.last_time_used.is_some());
         assert_eq!(spammer.total_time_used_ms, Some((45 * 60 + 30) * 1000));
     }
 
     #[test]
     fn parses_duration() {
-        assert_eq!(parse_duration_to_ms("01:23:45"), Some((3600 + 23 * 60 + 45) * 1000));
+        assert_eq!(
+            parse_duration_to_ms("01:23:45"),
+            Some((3600 + 23 * 60 + 45) * 1000)
+        );
         assert_eq!(parse_duration_to_ms("invalid"), None);
     }
 }

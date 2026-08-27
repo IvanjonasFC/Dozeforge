@@ -30,16 +30,16 @@ impl PrivacyOp {
     pub fn as_op_name(&self) -> &'static str {
         match self {
             Self::RunAnyInBackground => "RUN_ANY_IN_BACKGROUND",
-            Self::RunInBackground    => "RUN_IN_BACKGROUND",
-            Self::ReadClipboard      => "READ_CLIPBOARD",
+            Self::RunInBackground => "RUN_IN_BACKGROUND",
+            Self::ReadClipboard => "READ_CLIPBOARD",
         }
     }
 
     fn from_name(s: &str) -> Option<Self> {
         match s {
             "RUN_ANY_IN_BACKGROUND" => Some(Self::RunAnyInBackground),
-            "RUN_IN_BACKGROUND"     => Some(Self::RunInBackground),
-            "READ_CLIPBOARD"        => Some(Self::ReadClipboard),
+            "RUN_IN_BACKGROUND" => Some(Self::RunInBackground),
+            "READ_CLIPBOARD" => Some(Self::ReadClipboard),
             _ => None,
         }
     }
@@ -63,13 +63,11 @@ pub struct PrivacyScan {
 }
 
 // "Package com.example.app:"  capturing the package
-static PACKAGE_HEADER: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"^\s*Package\s+(?P<pkg>[\w.]+):\s*$").unwrap()
-});
+static PACKAGE_HEADER: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^\s*Package\s+(?P<pkg>[\w.]+):\s*$").unwrap());
 // "  RUN_ANY_IN_BACKGROUND: mode=ignore"  capturing op + mode
-static OP_LINE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"^\s*(?P<op>[A-Z_]+):\s*mode=(?P<mode>\w+)").unwrap()
-});
+static OP_LINE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^\s*(?P<op>[A-Z_]+):\s*mode=(?P<mode>\w+)").unwrap());
 
 pub struct PrivacyOpsScanner;
 
@@ -87,8 +85,12 @@ impl PrivacyOpsScanner {
                 current_pkg = Some(caps["pkg"].to_string());
                 continue;
             }
-            let Some(pkg) = current_pkg.as_ref() else { continue };
-            let Some(caps) = OP_LINE.captures(line) else { continue };
+            let Some(pkg) = current_pkg.as_ref() else {
+                continue;
+            };
+            let Some(caps) = OP_LINE.captures(line) else {
+                continue;
+            };
 
             let op_name = &caps["op"];
             // Skip ops we don't care about — this is the hot loop, keep it cheap.
@@ -96,19 +98,23 @@ impl PrivacyOpsScanner {
                 continue;
             }
             let mode_raw = &caps["mode"];
-            let Some(mode) = AppOpMode::from_raw(mode_raw) else { continue };
+            let Some(mode) = AppOpMode::from_raw(mode_raw) else {
+                continue;
+            };
 
             // We only flag *changed* ops. Default modes are background noise.
             if matches!(mode, AppOpMode::Default | AppOpMode::Allow) {
                 continue;
             }
 
-            let entry = apps_map.entry(pkg.clone()).or_insert_with(|| PrivacyAppEntry {
-                package: PackageName(pkg.clone()),
-                ops: HashMap::new(),
-                firewall_active: false,
-                clipboard_blocked: false,
-            });
+            let entry = apps_map
+                .entry(pkg.clone())
+                .or_insert_with(|| PrivacyAppEntry {
+                    package: PackageName(pkg.clone()),
+                    ops: HashMap::new(),
+                    firewall_active: false,
+                    clipboard_blocked: false,
+                });
 
             entry.ops.insert(op_name.to_string(), mode);
 
@@ -152,20 +158,31 @@ impl DangerousPermissionsScanner {
                 current_pkg = Some(caps["pkg"].to_string());
                 continue;
             }
-            let Some(pkg) = current_pkg.as_ref() else { continue };
-            let Some(caps) = OP_LINE.captures(line) else { continue };
+            let Some(pkg) = current_pkg.as_ref() else {
+                continue;
+            };
+            let Some(caps) = OP_LINE.captures(line) else {
+                continue;
+            };
 
             let op_name = &caps["op"];
             let mode = &caps["mode"];
 
-            if matches!(op_name, "CAMERA" | "RECORD_AUDIO" | "COARSE_LOCATION" | "FINE_LOCATION" | "READ_CONTACTS") {
-                if mode == "allow" || mode == "foreground" {
-                    let entry = apps_map.entry(pkg.clone()).or_insert_with(|| DangerousPermissionEntry {
-                        package: PackageName(pkg.clone()),
-                        permissions: HashMap::new(),
-                    });
-                    entry.permissions.insert(op_name.to_string(), mode.to_string());
-                }
+            if matches!(
+                op_name,
+                "CAMERA" | "RECORD_AUDIO" | "COARSE_LOCATION" | "FINE_LOCATION" | "READ_CONTACTS"
+            ) && (mode == "allow" || mode == "foreground")
+            {
+                let entry =
+                    apps_map
+                        .entry(pkg.clone())
+                        .or_insert_with(|| DangerousPermissionEntry {
+                            package: PackageName(pkg.clone()),
+                            permissions: HashMap::new(),
+                        });
+                entry
+                    .permissions
+                    .insert(op_name.to_string(), mode.to_string());
             }
         }
 

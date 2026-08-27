@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { api, DozeForgeError } from '$tauri/api';
   import { deviceStore } from '$stores/device.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
   import { labelStore } from '$stores/labels.svelte';
   import AppName from '$components/AppName.svelte';
   import RiskBadge from '$components/RiskBadge.svelte';
@@ -338,7 +338,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each visibleApps as app (app.package)}
+              {#each visibleApps as app, i (i)}
                 <tr class:selected={selected.has(app.package)} class:disabled={app.disabled} onclick={() => appModalStore.open(app.package)}>
                   <td>
                     <input type="checkbox" checked={selected.has(app.package)} onclick={(e) => e.stopPropagation()} onchange={() => toggle(app.package)} />

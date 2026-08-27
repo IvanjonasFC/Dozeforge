@@ -74,15 +74,33 @@ impl BatteryHealth {
     /// makes the battery card work across vendors: worst case you still get the
     /// universal dumpsys data, best case sysfs enriches it.
     pub fn merge_from_sysfs(&mut self, s: BatteryHealth) {
-        if s.cycle_count.is_some() { self.cycle_count = s.cycle_count; }
-        if s.charge_full_uah.is_some() { self.charge_full_uah = s.charge_full_uah; }
-        if s.charge_full_design_uah.is_some() { self.charge_full_design_uah = s.charge_full_design_uah; }
-        if s.health_percent.is_some() { self.health_percent = s.health_percent; }
-        if self.level_percent.is_none() { self.level_percent = s.level_percent; }
-        if self.temperature_c.is_none() { self.temperature_c = s.temperature_c; }
-        if self.voltage_v.is_none() { self.voltage_v = s.voltage_v; }
-        if self.status.is_none() { self.status = s.status; }
-        if self.health_status.is_none() { self.health_status = s.health_status; }
+        if s.cycle_count.is_some() {
+            self.cycle_count = s.cycle_count;
+        }
+        if s.charge_full_uah.is_some() {
+            self.charge_full_uah = s.charge_full_uah;
+        }
+        if s.charge_full_design_uah.is_some() {
+            self.charge_full_design_uah = s.charge_full_design_uah;
+        }
+        if s.health_percent.is_some() {
+            self.health_percent = s.health_percent;
+        }
+        if self.level_percent.is_none() {
+            self.level_percent = s.level_percent;
+        }
+        if self.temperature_c.is_none() {
+            self.temperature_c = s.temperature_c;
+        }
+        if self.voltage_v.is_none() {
+            self.voltage_v = s.voltage_v;
+        }
+        if self.status.is_none() {
+            self.status = s.status;
+        }
+        if self.health_status.is_none() {
+            self.health_status = s.health_status;
+        }
         // Reflect the richest source actually used for health metrics.
         if s.cycle_count.is_some() || s.charge_full_uah.is_some() {
             self.source = s.source;
@@ -103,7 +121,9 @@ impl BatterySysfsParser {
         let mut h = BatteryHealth::default();
         for line in input.lines() {
             let line = line.trim();
-            let Some((key, value)) = line.split_once('=') else { continue };
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
             let value = value.trim();
             if value.is_empty() {
                 continue;
@@ -154,7 +174,9 @@ impl BatterySysfsParser {
             // Tolerant key/value split: handles varying indentation and the
             // capitalisation differences between ROMs ("Cycle count" vs
             // "cycle count", "Charge counter", etc.).
-            let Some((key, value)) = line.split_once(':') else { continue };
+            let Some((key, value)) = line.split_once(':') else {
+                continue;
+            };
             let key = key.trim().to_ascii_lowercase();
             let value = value.trim();
             if value.is_empty() {
@@ -201,8 +223,7 @@ impl BatterySysfsParser {
         for line in input.lines() {
             let l = line.trim();
             let grab = |s: &str| -> Option<f64> {
-                s.trim()
-                    .split_whitespace()
+                s.split_whitespace()
                     .next()
                     .and_then(|t| t.parse::<f64>().ok())
             };

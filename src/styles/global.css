@@ -11,6 +11,9 @@
 @import '@fontsource-variable/jetbrains-mono';
 
 :root {
+  /* Themes native controls (select popups, scrollbars, date pickers) dark so
+     they match the app instead of rendering as light OS widgets. */
+  color-scheme: dark;
   /* === Backgrounds (near-black, warm) === */
   --bg-0: #050505;     /* page (portfolio black) */
   --bg-1: #0D0D10;     /* sidebar / topbar */
@@ -101,6 +104,7 @@
 
 /* === Light theme (first pass — refine live) === */
 [data-theme="light"] {
+  color-scheme: light;
   --bg-0: #FAFAF9;
   --bg-1: #FFFFFF;
   --bg-2: #F4F4F2;

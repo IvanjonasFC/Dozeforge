@@ -20,7 +20,7 @@ pub enum PrivateDnsMode {
 impl PrivateDnsMode {
     pub fn from_raw(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
-            "off"      => Self::Off,
+            "off" => Self::Off,
             "hostname" => Self::Hostname,
             // "opportunistic" or "null" or empty → opportunistic (Android default)
             _ => Self::Opportunistic,
@@ -29,9 +29,9 @@ impl PrivateDnsMode {
 
     pub fn as_setting(&self) -> &'static str {
         match self {
-            Self::Off           => "off",
+            Self::Off => "off",
             Self::Opportunistic => "opportunistic",
-            Self::Hostname      => "hostname",
+            Self::Hostname => "hostname",
         }
     }
 }
@@ -67,15 +67,60 @@ pub struct DnsPreset {
 }
 
 pub const DNS_PRESETS: &[DnsPreset] = &[
-    DnsPreset { label: "AdGuard DNS",           hostname: "dns.adguard-dns.com",  blocks_ads: true,  blocks_trackers: true },
-    DnsPreset { label: "AdGuard Family",        hostname: "family.adguard-dns.com", blocks_ads: true, blocks_trackers: true },
-    DnsPreset { label: "Cloudflare 1.1.1.1",    hostname: "one.one.one.one",      blocks_ads: false, blocks_trackers: false },
-    DnsPreset { label: "Cloudflare Malware",    hostname: "security.cloudflare-dns.com", blocks_ads: false, blocks_trackers: true },
-    DnsPreset { label: "Cloudflare Family",     hostname: "family.cloudflare-dns.com",   blocks_ads: true,  blocks_trackers: true },
-    DnsPreset { label: "Quad9 Standard",        hostname: "dns.quad9.net",        blocks_ads: false, blocks_trackers: true },
-    DnsPreset { label: "Mullvad Adblock",       hostname: "adblock.dns.mullvad.net", blocks_ads: true, blocks_trackers: true },
-    DnsPreset { label: "NextDNS (config req.)", hostname: "dns.nextdns.io",       blocks_ads: true,  blocks_trackers: true },
-    DnsPreset { label: "ControlD Free",         hostname: "p0.freedns.controld.com", blocks_ads: false, blocks_trackers: false },
+    DnsPreset {
+        label: "AdGuard DNS",
+        hostname: "dns.adguard-dns.com",
+        blocks_ads: true,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "AdGuard Family",
+        hostname: "family.adguard-dns.com",
+        blocks_ads: true,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "Cloudflare 1.1.1.1",
+        hostname: "one.one.one.one",
+        blocks_ads: false,
+        blocks_trackers: false,
+    },
+    DnsPreset {
+        label: "Cloudflare Malware",
+        hostname: "security.cloudflare-dns.com",
+        blocks_ads: false,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "Cloudflare Family",
+        hostname: "family.cloudflare-dns.com",
+        blocks_ads: true,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "Quad9 Standard",
+        hostname: "dns.quad9.net",
+        blocks_ads: false,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "Mullvad Adblock",
+        hostname: "adblock.dns.mullvad.net",
+        blocks_ads: true,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "NextDNS (config req.)",
+        hostname: "dns.nextdns.io",
+        blocks_ads: true,
+        blocks_trackers: true,
+    },
+    DnsPreset {
+        label: "ControlD Free",
+        hostname: "p0.freedns.controld.com",
+        blocks_ads: false,
+        blocks_trackers: false,
+    },
 ];
 
 #[cfg(test)]

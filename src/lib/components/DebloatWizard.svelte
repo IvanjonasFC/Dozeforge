@@ -89,7 +89,7 @@
             </div>
           </div>
           <div class="pkg-list">
-            {#each previewPkgs as pkg (pkg)}
+            {#each previewPkgs as pkg, i (i)}
               <label class="pkg">
                 <input type="checkbox" checked={checked.has(pkg)} onchange={() => toggle(pkg)} />
                 <AppName package={pkg} size="sm" />

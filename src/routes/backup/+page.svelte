@@ -2,7 +2,7 @@
   import { api, DozeForgeError } from '$tauri/api';
   import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { deviceStore } from '$stores/device.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
   import { labelStore } from '$stores/labels.svelte';
   import AppName from '$components/AppName.svelte';
   import { i18n } from '$stores/i18n.svelte';
@@ -208,7 +208,7 @@
         {#if loadingApps}
           <p class="muted small" style="padding: 0.5rem;">{i18n.t('Loading apps…')}</p>
         {:else}
-          {#each visibleApps as p (p.name.toString())}
+          {#each visibleApps as p, i (i)}
             <button class="app-item" class:selected={selected.has(p.name.toString())} class:active={selectedPkg === p.name.toString()} onclick={() => toggle(p.name.toString())}>
               <span class="chk" class:on={selected.has(p.name.toString())} aria-hidden="true">
                 {#if selected.has(p.name.toString())}<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>{/if}

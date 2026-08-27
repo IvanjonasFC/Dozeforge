@@ -27,6 +27,9 @@ impl PerformanceSettings {
     ///   6. ble_scan_always_enabled
     ///   7. device_idle_constants
     ///   8. cmd netpolicy get restrict-background
+    // Eight raw dumpsys/settings fields map 1:1 to eight parsed fields; wrapping
+    // them in a struct would just relocate the noise, so allow the arity here.
+    #[allow(clippy::too_many_arguments)]
     pub fn from_parts(
         win_anim: &str,
         trans_anim: &str,
@@ -44,7 +47,8 @@ impl PerformanceSettings {
             background_process_limit: parse_u32(bg_limit),
             wifi_scan_always_enabled: parse_bool(wifi_scan),
             ble_scan_always_enabled: parse_bool(ble_scan),
-            aggressive_doze_enabled: doze_consts.contains("light_idle_factor=2") && doze_consts.contains("light_max_idle_to=900000"),
+            aggressive_doze_enabled: doze_consts.contains("light_idle_factor=2")
+                && doze_consts.contains("light_max_idle_to=900000"),
             restrict_background_data: netpolicy.to_lowercase().contains("enabled"),
         }
     }
@@ -52,18 +56,24 @@ impl PerformanceSettings {
 
 fn parse_f32(raw: &str) -> Option<f32> {
     let t = raw.trim();
-    if t.is_empty() || t.eq_ignore_ascii_case("null") { return None; }
+    if t.is_empty() || t.eq_ignore_ascii_case("null") {
+        return None;
+    }
     t.parse().ok()
 }
 
 fn parse_u32(raw: &str) -> Option<u32> {
     let t = raw.trim();
-    if t.is_empty() || t.eq_ignore_ascii_case("null") { return None; }
+    if t.is_empty() || t.eq_ignore_ascii_case("null") {
+        return None;
+    }
     t.parse().ok()
 }
 
 fn parse_bool(raw: &str) -> Option<bool> {
     let t = raw.trim();
-    if t.is_empty() || t.eq_ignore_ascii_case("null") { return None; }
+    if t.is_empty() || t.eq_ignore_ascii_case("null") {
+        return None;
+    }
     Some(t == "1" || t.eq_ignore_ascii_case("true"))
 }

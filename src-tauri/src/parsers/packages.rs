@@ -10,13 +10,11 @@ use crate::error::Result;
 use super::{InstalledPackage, PackageName, Parser};
 
 static FU_ROW: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"^package:(?P<path>\S+\.apk)=(?P<pkg>[\w.]+)(?:\s+uid:(?P<uid>\d+))?")
-        .unwrap()
+    Regex::new(r"^package:(?P<path>\S+\.apk)=(?P<pkg>[\w.]+)(?:\s+uid:(?P<uid>\d+))?").unwrap()
 });
 
-static U_ROW: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"^package:(?P<pkg>[\w.]+)\s+uid:(?P<uid>\d+)").unwrap()
-});
+static U_ROW: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"^package:(?P<pkg>[\w.]+)\s+uid:(?P<uid>\d+)").unwrap());
 
 pub struct PackageListParser;
 
@@ -37,18 +35,32 @@ impl Parser for PackageListParser {
                     || path.starts_with("/vendor")
                     || path.starts_with("/product")
                     || path.starts_with("/apex");
-                by_pkg.insert(pkg.clone(), InstalledPackage {
-                    name: pkg, uid, install_path: path, is_system, label: None,
-                });
+                by_pkg.insert(
+                    pkg.clone(),
+                    InstalledPackage {
+                        name: pkg,
+                        uid,
+                        install_path: path,
+                        is_system,
+                        label: None,
+                    },
+                );
             } else if let Some(caps) = U_ROW.captures(line) {
                 let pkg = PackageName::from(&caps["pkg"]);
                 let uid: i32 = caps["uid"].parse().unwrap_or(-1);
                 by_pkg
                     .entry(pkg.clone())
-                    .and_modify(|p| { if p.uid < 0 { p.uid = uid; } })
+                    .and_modify(|p| {
+                        if p.uid < 0 {
+                            p.uid = uid;
+                        }
+                    })
                     .or_insert(InstalledPackage {
-                        name: pkg, uid, install_path: String::new(),
-                        is_system: false, label: None,
+                        name: pkg,
+                        uid,
+                        install_path: String::new(),
+                        is_system: false,
+                        label: None,
                     });
             }
         }

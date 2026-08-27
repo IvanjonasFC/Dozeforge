@@ -1,13 +1,13 @@
 //! Per-package APK size scanner.
 //!
 //! Re-written to avoid spawning `stat` on Android 1000 times.
-//! Now takes the output of `pm list packages -f` and `du -sk` 
+//! Now takes the output of `pm list packages -f` and `du -sk`
 //! from common app directories, joining them in Rust.
 
-use std::collections::HashMap;
-use serde::{Deserialize, Serialize};
 use crate::error::{Error, Result};
 use crate::parsers::PackageName;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackageSize {
@@ -32,7 +32,9 @@ impl PackageSizesScanner {
         let mut dir_sizes: HashMap<String, u64> = HashMap::new();
         for line in du_raw.lines() {
             let line = line.trim();
-            if line.is_empty() { continue; }
+            if line.is_empty() {
+                continue;
+            }
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() >= 2 {
                 if let Ok(kb) = parts[0].parse::<u64>() {
@@ -44,20 +46,28 @@ impl PackageSizesScanner {
 
         // 2. Parse pm_raw
         let mut seen: HashMap<String, PackageSize> = HashMap::new();
-        
+
         for line in pm_raw.lines() {
             let line = line.trim();
-            if line.is_empty() { continue; }
-            
+            if line.is_empty() {
+                continue;
+            }
+
             // package:/data/app/~~ABC==/com.foo-XYZ==/base.apk=com.foo
-            let Some(no_prefix) = line.strip_prefix("package:") else { continue };
-            let Some((path_str, pkg)) = no_prefix.rsplit_once('=') else { continue };
-            
+            let Some(no_prefix) = line.strip_prefix("package:") else {
+                continue;
+            };
+            let Some((path_str, pkg)) = no_prefix.rsplit_once('=') else {
+                continue;
+            };
+
             // extract directory
-            let Some((dir, _)) = path_str.rsplit_once('/') else { continue };
-            
+            let Some((dir, _)) = path_str.rsplit_once('/') else {
+                continue;
+            };
+
             let bytes = dir_sizes.get(dir).copied().unwrap_or(0);
-            
+
             let entry = seen.entry(pkg.to_string()).or_insert(PackageSize {
                 package: PackageName(pkg.to_string()),
                 apk_bytes: bytes,
@@ -76,8 +86,7 @@ impl PackageSizesScanner {
         }
 
         let mut out: Vec<PackageSize> = seen.into_values().collect();
-        out.sort_by(|a, b| b.apk_bytes.cmp(&a.apk_bytes));
+        out.sort_by_key(|b| std::cmp::Reverse(b.apk_bytes));
         Ok(out)
     }
 }
-

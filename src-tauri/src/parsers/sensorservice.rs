@@ -39,11 +39,17 @@ impl Parser for SensorServiceParser {
             }
             if let Some(caps) = SENSOR_LINE.captures(line) {
                 if let Some(pkg) = current.clone() {
-                    by_pkg.entry(pkg).or_default().push(caps["name"].trim().to_string());
+                    by_pkg
+                        .entry(pkg)
+                        .or_default()
+                        .push(caps["name"].trim().to_string());
                 }
             }
         }
 
-        Ok(by_pkg.into_iter().map(|(package, sensors)| SensorClient { package, sensors }).collect())
+        Ok(by_pkg
+            .into_iter()
+            .map(|(package, sensors)| SensorClient { package, sensors })
+            .collect())
     }
 }

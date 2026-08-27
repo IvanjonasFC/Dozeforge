@@ -39,7 +39,9 @@ pub fn init_default() -> Result<()> {
         None
     };
 
-    let subscriber = tracing_subscriber::registry().with(filter).with(stderr_layer);
+    let subscriber = tracing_subscriber::registry()
+        .with(filter)
+        .with(stderr_layer);
 
     if let Some(file_layer) = file_layer {
         subscriber.with(file_layer).try_init().ok();

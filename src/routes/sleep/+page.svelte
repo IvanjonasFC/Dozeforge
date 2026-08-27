@@ -5,9 +5,10 @@
   import { appModalStore } from '$stores/appModal.svelte';
   import Skeleton from '$components/Skeleton.svelte';
   import AppName from '$components/AppName.svelte';
+  import AppPicker from '$components/AppPicker.svelte';
   import OemNote from '$components/OemNote.svelte';
   import { labelStore } from '$stores/labels.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
   import { onDeviceReady } from '$utils/deviceLoad.svelte';
   import { i18n } from '$stores/i18n.svelte';
   import type {
@@ -19,7 +20,8 @@
     WakeupSources,
     PerformanceSettings,
     DozeState,
-    OptimizationAction
+    OptimizationAction,
+    InstalledPackage
   } from '$types';
   import { formatDuration } from '$utils/format';
 
@@ -27,15 +29,18 @@
   // last analysis (stale-while-revalidate) instead of "Analyzing…" skeletons.
   type SleepBundle = {
     sc: SleepScore; a: AuditReport; w: WakeupSources; m: MiscategorizedApp[];
-    t: SleepTimeline | null; kw: KernelWakelock[]; p: PerformanceSettings | null; ds: DozeState | null;
+    t: SleepTimeline | null; p: PerformanceSettings | null; ds: DozeState | null;
   };
-  const _seed = cache.peek<SleepBundle>('sleep:' + (deviceStore.selected?.serial ?? ''));
+  const _seedSerial = deviceStore.selected?.serial ?? '';
+  const _seed = cache.peek<SleepBundle>('sleep:' + _seedSerial);
   let score = $state<SleepScore | null>(_seed?.sc ?? null);
   let audit = $state<AuditReport | null>(_seed?.a ?? null);
   let wakeup = $state<WakeupSources | null>(_seed?.w ?? null);
   let misc = $state<MiscategorizedApp[]>(_seed?.m ?? []);
   let timeline = $state<SleepTimeline | null>(_seed?.t ?? null);
-  let kernelWl = $state<KernelWakelock[]>(_seed?.kw ?? []);
+  // Kernel wakelocks is the slowest fetch (up to 2 batterystats dumps while
+  // charging), so it has its own cache key and loads OUTSIDE the blocking bundle.
+  let kernelWl = $state<KernelWakelock[]>(cache.peek<KernelWakelock[]>('kwl:' + _seedSerial) ?? []);
   let perfSettings = $state<PerformanceSettings | null>(_seed?.p ?? null);
   let dozeState = $state<DozeState | null>(_seed?.ds ?? null);
   let loading = $state(false);
@@ -51,37 +56,66 @@
 
   let appRestrictions = $state<Record<string, any>>({});
 
+  // The Doze whitelist mixes actionable named apps with a long tail of bare
+  // system UIDs (numeric). End users only care about — and can safely act on —
+  // the named apps; the system entries are Android-managed, so we surface them
+  // as a simple count instead of a removable wall (removing UID 1000/2000 would
+  // be dangerous).
+  const dozeWl = $derived.by(() => {
+    const all = [...new Set(wakeup?.doze_whitelist.user_whitelisted ?? [])];
+    return {
+      named: all.filter((p) => /[a-z]/i.test(p)),
+      uids: all.filter((p) => !/[a-z]/i.test(p))
+    };
+  });
+
   async function analyze(force = false) {
     if (!deviceStore.selected) return;
     const serial = deviceStore.selected.serial;
     const key = 'sleep:' + serial;
-    if (force) cache.invalidate(key);
+    const kwlKey = 'kwl:' + serial;
+    if (force) { cache.invalidate(key); cache.invalidate(kwlKey); }
     // Skeletons only when nothing is cached (first load or a forced refresh).
     // With a cached bundle we show it instantly and refresh silently in the
     // background — no "Analyzing…" flash when switching tabs.
     loading = cache.peek(key) === null;
     error = null;
     success = null;
+
+    // Kernel wakelocks fetches concurrently under its own cache key, so the
+    // section fills in independently of the main bundle. We only overwrite with a
+    // non-empty result (or when we have nothing yet), so a revalidation that
+    // comes back empty — e.g. while charging, when Android reports no kernel
+    // wakelocks — never wipes the last good reading.
+    cache.getOrFetch(kwlKey, TTL.medium, () => api.kernelWakelocks(serial))
+      .then(kw => { if (kw.length > 0 || kernelWl.length === 0) kernelWl = kw; })
+      .catch(() => { /* keep the last value */ });
+
     try {
-      const b = await cache.getOrFetch(key, TTL.medium, async () => {
-        const [sc, a, w, m, t, kw, p, ds] = await Promise.all([
-          api.sleepScore(serial),
-          api.auditDevice(serial),
-          api.listWakeupSources(serial),
-          api.miscategorizedApps(serial).catch(() => []),
-          api.sleepTimeline(serial).catch(() => null),
-          api.kernelWakelocks(serial).catch(() => []),
-          api.getPerformanceSettings(serial).catch(() => null),
-          api.getDozeState(serial).catch(() => null)
-        ]);
-        return { sc, a, w, m, t, kw, p, ds };
-      });
+      // dumpsys (sleepScore/auditDevice use batterystats --checkin) can hang over
+      // a contended single ADB transport — especially while charging, when kernel
+      // wakelocks also runs a --unplugged dump. Cap the wait so the page always
+      // recovers into a retry state instead of showing the skeleton forever.
+      const b = await cache.getOrFetch(key, TTL.medium, () => Promise.race([
+        (async () => {
+          const [sc, a, w, m, t, p, ds] = await Promise.all([
+            api.sleepScore(serial),
+            api.auditDevice(serial),
+            api.listWakeupSources(serial),
+            api.miscategorizedApps(serial).catch(() => []),
+            api.sleepTimeline(serial).catch(() => null),
+            api.getPerformanceSettings(serial).catch(() => null),
+            api.getDozeState(serial).catch(() => null)
+          ]);
+          return { sc, a, w, m, t, p, ds };
+        })(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('__timeout__')), 30000)),
+      ]));
       score = b.sc;
       audit = b.a;
       wakeup = b.w;
       misc = b.m;
       timeline = b.t;
-      kernelWl = b.kw;
       perfSettings = b.p;
       dozeState = b.ds;
 
@@ -92,7 +126,9 @@
            .catch(e => console.warn(e));
       }
     } catch (e) {
-      error = (e as DozeForgeError).message;
+      error = (e as Error).message === '__timeout__'
+        ? i18n.t('Loading the Sleep analysis timed out — dumpsys can be slow over Wi-Fi ADB or while charging. Press Re-analyze to retry.')
+        : (e as DozeForgeError).message;
     } finally {
       loading = false;
     }
@@ -100,6 +136,10 @@
 
   // Load (and reload) whenever the connected device becomes ready or changes.
   onDeviceReady(() => { analyze(); loadBuckets(); });
+
+  // Charging state (from the topbar heartbeat). Android only accumulates kernel
+  // wakelocks / drain while on battery, so the empty state must say so honestly.
+  const isCharging = $derived((deviceStore.batteryStatus ?? '').toLowerCase().includes('charg'));
 
   function gotoActions(pkg: string) {
     // Open the in-place app modal instead of navigating away from the page;
@@ -287,6 +327,92 @@
     finally { loading = false; }
   }
 
+  // Add an installed app to the Doze whitelist (lets it bypass deep sleep). The
+  // backend `set_doze_whitelist` handles both directions; removal passes false.
+  // Options come from the (prefetch-warmed) package list, excluding system apps
+  // and anything already whitelisted.
+  let addPkg = $state('');
+  let addBusy = $state(false);
+  let showSys = $state(false); // reveal the Android-managed system entries
+  const addOptions = $derived.by(() => {
+    const serial = deviceStore.selected?.serial ?? '';
+    const pkgs = cache.peek<InstalledPackage[]>('packages:' + serial) ?? [];
+    const already = new Set(dozeWl.named);
+    return pkgs
+      .filter((p) => !p.is_system)
+      .map((p) => { const pkg = p.name.toString(); return { pkg, label: labelStore.labelFor(serial, pkg) }; })
+      .filter((o) => !already.has(o.pkg))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  });
+  // Resolve the bare system UIDs in the whitelist to an app name where possible
+  // (the package list carries each app's uid), so the user sees WHICH app a
+  // number is instead of an opaque "10164". Core UIDs (1000/2000/…) aren't
+  // packages and stay as a plain number labelled "system UID".
+  const sysEntries = $derived.by(() => {
+    const serial = deviceStore.selected?.serial ?? '';
+    const pkgs = cache.peek<InstalledPackage[]>('packages:' + serial) ?? [];
+    const byUid = new Map<string, string>();
+    for (const p of pkgs) {
+      const u = String(p.uid);
+      if (!byUid.has(u)) byUid.set(u, p.name.toString());
+    }
+    return dozeWl.uids.map((raw) => ({ raw, pkg: byUid.get(raw) ?? null }));
+  });
+
+  async function addWhitelist(pkg: string) {
+    const p = pkg.trim();
+    if (!deviceStore.selected || !p) return;
+    addBusy = true; error = null;
+    try {
+      await api.setDozeWhitelist(deviceStore.selected.serial, p, true);
+      addPkg = '';
+      await analyze(true);
+    } catch (e) { error = (e as DozeForgeError).message; }
+    finally { addBusy = false; }
+  }
+
+  // ── Blacklist: force apps into the "restricted" standby bucket ──────────────
+  // This is Android's strongest no-root background limit (jobs/alarms heavily
+  // deferred, network cut in the background) → real battery savings. Built on
+  // the existing setStandbyBucket command; the current members are just the apps
+  // whose bucket is "restricted", read from allBuckets.
+  let blPkg = $state('');
+  let blBusy = $state(false);
+  const blacklisted = $derived(allBuckets.filter((b) => b.bucket.toLowerCase() === 'restricted'));
+  const blOptions = $derived.by(() => {
+    const serial = deviceStore.selected?.serial ?? '';
+    const pkgs = cache.peek<InstalledPackage[]>('packages:' + serial) ?? [];
+    const already = new Set(blacklisted.map((b) => b.package));
+    return pkgs
+      .filter((p) => !p.is_system)
+      .map((p) => { const pkg = p.name.toString(); return { pkg, label: labelStore.labelFor(serial, pkg) }; })
+      .filter((o) => !already.has(o.pkg))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  });
+  async function addBlacklist(pkg: string) {
+    const p = pkg.trim();
+    if (!deviceStore.selected || !p) return;
+    const serial = deviceStore.selected.serial;
+    blBusy = true; error = null;
+    try {
+      await api.setStandbyBucket(serial, p, 'restricted');
+      blPkg = '';
+      success = i18n.t('{{pkg}} restricted — it can no longer drain battery in the background.', { pkg: labelStore.labelFor(serial, p) });
+      await loadBuckets();
+    } catch (e) { error = (e as DozeForgeError).message; }
+    finally { blBusy = false; }
+  }
+  async function removeBlacklist(pkg: string) {
+    if (!deviceStore.selected) return;
+    const serial = deviceStore.selected.serial;
+    blBusy = true; error = null;
+    try {
+      await api.setStandbyBucket(serial, pkg, 'working_set');
+      await loadBuckets();
+    } catch (e) { error = (e as DozeForgeError).message; }
+    finally { blBusy = false; }
+  }
+
   // Set of packages with live wakelocks, for joining into the culprit table.
   const liveWakelockSet = $derived(
     new Set(
@@ -460,7 +586,7 @@
           <table>
             <thead><tr><th>{i18n.t('Package')}</th><th>{i18n.t('Current')}</th><th>{i18n.t('Suggest')}</th><th></th></tr></thead>
             <tbody>
-              {#each misc.slice(0, 12) as m (m.package)}
+              {#each misc.slice(0, 12) as m, i (i)}
                 <tr class="app-row" onclick={() => gotoActions(m.package)} style="cursor: pointer;" title="Open optimization options">
                   <td><AppName package={m.package} size="sm" hidePackage inline /></td>
                   <td><span class="badge moderate">{i18n.t(m.current_bucket)}</span></td>
@@ -599,7 +725,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each culprits as c (c.package)}
+            {#each culprits as c, i (i)}
               {@const sensorCount = sensorMap.get(c.package) ?? 0}
               {@const v = verdictOf(c.package, c.wakelock_ms, sensorCount)}
               <tr class:live={liveWakelockSet.has(c.package)} class="app-row" onclick={() => gotoActions(c.package)} style="cursor: pointer;" title="Click to open optimization options">
@@ -677,7 +803,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each allBuckets.filter(b => b.package.toLowerCase().includes(bucketsFilter.toLowerCase())) as b (b.package)}
+            {#each allBuckets.filter(b => b.package.toLowerCase().includes(bucketsFilter.toLowerCase())) as b, i (i)}
               <tr class="app-row">
                 <td><AppName package={b.package} size="sm" hidePackage inline /></td>
                 <td>
@@ -725,36 +851,99 @@
         {#if wakeup.doze_whitelist.user_whitelisted.length === 0}
           <p class="muted">{i18n.t('Clean — no user-whitelisted apps bypassing Doze.')}</p>
         {:else}
-          <ul class="ul-list">
-            {#each wakeup.doze_whitelist.user_whitelisted as pkg (pkg)}
-              <li>
-                <AppName package={pkg} size="sm" hidePackage inline />
-                <button onclick={() => removeWhitelist(pkg)}>{i18n.t('Remove')}</button>
-              </li>
-            {/each}
-          </ul>
+          {#if dozeWl.named.length > 0}
+            <ul class="ul-list wl-scroll">
+              {#each dozeWl.named as pkg (pkg)}
+                <li>
+                  <AppName package={pkg} size="sm" hidePackage inline />
+                  <button onclick={() => removeWhitelist(pkg)}>{i18n.t('Remove')}</button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="muted small">{i18n.t('No third-party apps are bypassing Doze — only system UIDs.')}</p>
+          {/if}
+          {#if dozeWl.uids.length > 0}
+            <button class="btn outline small wl-sys-toggle" onclick={() => showSys = !showSys}>
+              {showSys ? i18n.t('Hide system services') : i18n.t('Review {{n}} system services', { n: dozeWl.uids.length })}
+            </button>
+            {#if showSys}
+              <p class="muted small wl-sys-caution">{i18n.t('Allowlisted by Android. Removing one can break system features — only touch it if you recognize the app.')}</p>
+              <ul class="ul-list wl-scroll">
+                {#each sysEntries as e (e.raw)}
+                  <li>
+                    {#if e.pkg}
+                      <AppName package={e.pkg} size="sm" hidePackage inline />
+                      <span class="uid-num mono">{e.raw}</span>
+                    {:else}
+                      <code class="mono">{e.raw}</code>
+                      <span class="muted small uid-num">{i18n.t('system UID')}</span>
+                    {/if}
+                    <button onclick={() => removeWhitelist(e.raw)}>{i18n.t('Remove')}</button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          {/if}
         {/if}
+        <div class="wl-add">
+          <AppPicker options={addOptions} placeholder={i18n.t('Add app to whitelist…')} bind:value={addPkg} />
+          <button class="btn outline small" disabled={addBusy || !addPkg} onclick={() => addWhitelist(addPkg)}>
+            {addBusy ? i18n.t('Adding…') : i18n.t('Add')}
+          </button>
+        </div>
+        <p class="muted small wl-add-note">
+          {i18n.t('Adding here lets an app ignore battery saving (stays alive in the background) — use it only for critical apps. Removing saves battery.')}
+        </p>
       </div>
 
       <div class="card">
-        <h3>{i18n.t('Currently held wakelocks')}</h3>
+        <h3>{i18n.t('Battery blacklist')}</h3>
         <p class="muted footnote">
-          {i18n.t('Wakelocks active at the moment of analysis. Empty here is a good sign.')}
+          {i18n.t("Force apps into Android's Restricted state — they can't run, sync or use the network in the background. The most effective no-root way to stop battery drain.")}
         </p>
-        {#if wakeup.live_wakelocks.length === 0}
-          <p class="muted">{i18n.t('None right now — good sign.')}</p>
+        {#if blacklisted.length === 0}
+          <p class="muted">{i18n.t('No apps restricted yet. Add the ones that waste battery in the background.')}</p>
         {:else}
-          <ul class="ul-list">
-            {#each wakeup.live_wakelocks as wl, i (i)}
+          <ul class="ul-list wl-scroll">
+            {#each blacklisted as b, i (i)}
               <li>
-                <span class="badge moderate">{wl.flags}</span>
-                <code class="mono">{wl.tag}</code>
-                {#if wl.package}<AppName package={wl.package} size="sm" hidePackage inline />{/if}
+                <AppName package={b.package} size="sm" hidePackage inline />
+                <button onclick={() => removeBlacklist(b.package)}>{i18n.t('Remove')}</button>
               </li>
             {/each}
           </ul>
         {/if}
+        <div class="wl-add">
+          <AppPicker options={blOptions} placeholder={i18n.t('Restrict an app…')} bind:value={blPkg} />
+          <button class="btn outline small" disabled={blBusy || !blPkg} onclick={() => addBlacklist(blPkg)}>
+            {blBusy ? i18n.t('Restricting…') : i18n.t('Restrict')}
+          </button>
+        </div>
+        <p class="muted small wl-add-note">
+          {i18n.t('Restricting is the battery-saving action. Undo it here if an app misbehaves (misses notifications).')}
+        </p>
       </div>
+    </div>
+
+    <div class="card" style="margin-top: 1rem;">
+      <h3>{i18n.t('Currently held wakelocks')}</h3>
+      <p class="muted footnote">
+        {i18n.t('Wakelocks active at the moment of analysis. Empty here is a good sign.')}
+      </p>
+      {#if wakeup.live_wakelocks.length === 0}
+        <p class="muted">{i18n.t('None right now — good sign.')}</p>
+      {:else}
+        <ul class="ul-list">
+          {#each wakeup.live_wakelocks as wl, i (i)}
+            <li>
+              <span class="badge moderate">{wl.flags}</span>
+              <code class="mono">{wl.tag}</code>
+              {#if wl.package}<AppName package={wl.package} size="sm" hidePackage inline />{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   {/if}
 
@@ -776,7 +965,14 @@
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--fg-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 0.5rem;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
             <p style="margin: 0; color: var(--fg-1); font-weight: 500;">{i18n.t('No Kernel Wakelocks Detected')}</p>
             <p class="muted small" style="margin: 0.25rem 0 0; max-width: 400px;">
-              {i18n.t("Either the device hasn't been off-charger long enough, or this kernel doesn't expose standard wakelocks via dumpsys.")}
+              {#if isCharging}
+                {i18n.t("Your phone is charging over USB. The kernel only accumulates these wakelocks while on battery — switch to Wi-Fi debugging and unplug the cable.")}
+              {:else}
+                {i18n.t("Either the device hasn't been off-charger long enough, or this kernel doesn't expose standard wakelocks via dumpsys.")}
+              {/if}
+            </p>
+            <p class="muted small" style="margin: 0.5rem auto 0; max-width: 420px;">
+              {i18n.t('Tip: app-level wakelock activity still shows in Battery → History (a different source that works even while charging).')}
             </p>
           </div>
         </div>
@@ -794,7 +990,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each kernelWl.slice(0, 25) as k (k.name)}
+              {#each kernelWl.slice(0, 25) as k, i (i)}
                 {@const fix = kernelQuickFix(k.name)}
                 <tr>
                   <td class="mono">{k.name}</td>
@@ -843,7 +1039,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each wakeup.alarms.slice(0, 30) as a (a.triggering_package + a.kind)}
+                {#each wakeup.alarms.slice(0, 30) as a, i (i)}
                   <tr class="app-row" onclick={() => gotoActions(a.triggering_package)}>
                     <td><AppName package={a.triggering_package} size="sm" hidePackage inline /></td>
                     <td><span class="badge {a.kind.includes('wakeup') ? 'warn' : 'moderate'}">{a.kind}</span></td>
@@ -874,7 +1070,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each wakeup.jobs.slice(0, 30) as j (j.package)}
+                {#each wakeup.jobs.slice(0, 30) as j, i (i)}
                   <tr class="app-row" onclick={() => gotoActions(j.package)}>
                     <td><AppName package={j.package} size="sm" hidePackage inline /></td>
                     <td class="mono">{j.job_count}</td>
@@ -1040,7 +1236,14 @@
   .footnote { font-size: var(--font-size-xs); margin-top: -0.25rem; margin-bottom: 0.85rem; max-width: 72ch; }
 
   .ul-list { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-direction: column; gap: 4px; }
-  
+  /* Cap the named-whitelist so a long list never balloons the card height. */
+  .wl-scroll { max-height: 300px; overflow-y: auto; padding-right: 4px; }
+  .wl-sys-toggle { margin-top: 0.7rem; }
+  .wl-sys-caution { margin-top: 0.5rem; color: var(--warn); }
+  .wl-add { display: flex; gap: 0.5rem; margin-top: 0.85rem; align-items: flex-start; }
+  .wl-add-note { margin-top: 0.5rem; }
+  .uid-num { color: var(--fg-3); font-size: 12px; margin-left: 0.5rem; }
+
   .action-dropdown {
     padding: 0.35rem;
     font-size: var(--font-size-xs);

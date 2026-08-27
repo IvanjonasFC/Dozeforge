@@ -39,7 +39,12 @@ impl<'a> BloatwareManager<'a> {
                 continue;
             }
             let cmd = format!("pm disable-user --user 0 {}", target);
-            match self.client.invoker.shell(self.serial, &cmd, Duration::from_secs(8)).await {
+            match self
+                .client
+                .invoker
+                .shell(self.serial, &cmd, Duration::from_secs(8))
+                .await
+            {
                 Ok(stdout) => {
                     info!(target: "dozeforge::bloatware", package = %target, "disabled");
                     if stdout.contains("disabled") || stdout.contains("new state: disabled-user") {
@@ -64,13 +69,21 @@ impl<'a> BloatwareManager<'a> {
                 continue;
             }
             let cmd = format!("pm enable {}", target);
-            match self.client.invoker.shell(self.serial, &cmd, Duration::from_secs(8)).await {
+            match self
+                .client
+                .invoker
+                .shell(self.serial, &cmd, Duration::from_secs(8))
+                .await
+            {
                 Ok(stdout) if stdout.contains("enabled") => enabled.push(target.clone()),
                 Ok(stdout) => failed.push((target.clone(), stdout.trim().to_string())),
                 Err(e) => failed.push((target.clone(), e.to_string())),
             }
         }
-        Ok(BloatwareReport { disabled: enabled, failed })
+        Ok(BloatwareReport {
+            disabled: enabled,
+            failed,
+        })
     }
 
     fn guard(&self, pkg: &PackageName) -> Result<()> {

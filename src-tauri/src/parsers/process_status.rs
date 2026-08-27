@@ -17,12 +17,12 @@ use crate::error::Result;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProcessState {
-    Running,         // R
-    Sleeping,        // S
+    Running,              // R
+    Sleeping,             // S
     UninterruptibleSleep, // D
-    Zombie,          // Z
-    Stopped,         // T
-    Idle,            // I
+    Zombie,               // Z
+    Stopped,              // T
+    Idle,                 // I
     Unknown,
 }
 
@@ -103,7 +103,7 @@ impl ProcessStatusParser {
 
     pub fn parse(input: &str) -> Result<ProcessSnapshot> {
         let parts: Vec<&str> = input.split("---").collect();
-        let stat_str = parts.get(0).copied().unwrap_or("");
+        let stat_str = parts.first().copied().unwrap_or("");
         let mem_str = parts.get(1).copied().unwrap_or("");
         let top_str = parts.get(2).copied().unwrap_or(input);
 
@@ -127,7 +127,10 @@ impl ProcessStatusParser {
                 continue;
             }
 
-            if !header_found && line.contains("PID") && (line.contains("USER") || line.contains("UID") || line.contains("PR")) {
+            if !header_found
+                && line.contains("PID")
+                && (line.contains("USER") || line.contains("UID") || line.contains("PR"))
+            {
                 header_found = true;
                 let tokens: Vec<&str> = line.split_whitespace().collect();
                 let mut data_col_idx = 0;
@@ -138,7 +141,9 @@ impl ProcessStatusParser {
                         "S" | "STAT" => idx_s = Some(data_col_idx),
                         "%CPU" | "CPU%" => idx_cpu = Some(data_col_idx),
                         "RSS" | "RES" | "RPRVT" => idx_rss = Some(data_col_idx),
-                        "ARGS" | "Name" | "CMD" | "COMMAND" | "PROG" => idx_args = Some(data_col_idx),
+                        "ARGS" | "Name" | "CMD" | "COMMAND" | "PROG" => {
+                            idx_args = Some(data_col_idx)
+                        }
                         "S[%CPU]" => {
                             idx_s = Some(data_col_idx);
                             idx_cpu = Some(data_col_idx + 1);
@@ -151,31 +156,54 @@ impl ProcessStatusParser {
                 continue;
             }
 
-            if !header_found { continue; }
+            if !header_found {
+                continue;
+            }
 
             let tokens: Vec<&str> = line.split_whitespace().collect();
             let pid_idx = idx_pid.unwrap_or(0);
-            if tokens.len() <= pid_idx { continue; }
+            if tokens.len() <= pid_idx {
+                continue;
+            }
 
             let pid_str = tokens[pid_idx];
-            let Ok(pid) = pid_str.parse::<u32>() else { continue };
-            if pid == 0 { continue; }
+            let Ok(pid) = pid_str.parse::<u32>() else {
+                continue;
+            };
+            if pid == 0 {
+                continue;
+            }
 
-            let user = idx_user.and_then(|i| tokens.get(i)).unwrap_or(&"?").to_string();
+            let user = idx_user
+                .and_then(|i| tokens.get(i))
+                .unwrap_or(&"?")
+                .to_string();
             let state_str = idx_s.and_then(|i| tokens.get(i)).unwrap_or(&"?");
             let state_char = state_str.chars().next().unwrap_or('?');
             let state = ProcessState::from_char(state_char);
 
-            let cpu_str = idx_cpu.and_then(|i| tokens.get(i)).unwrap_or(&"0").trim_end_matches('%');
+            let cpu_str = idx_cpu
+                .and_then(|i| tokens.get(i))
+                .unwrap_or(&"0")
+                .trim_end_matches('%');
             let cpu_percent: f32 = cpu_str.parse().unwrap_or(0.0);
 
             let rss_str = idx_rss.and_then(|i| tokens.get(i)).unwrap_or(&"0");
             let rss_kb: u64 = if rss_str.ends_with('M') || rss_str.ends_with('m') {
-                rss_str.trim_end_matches(|c| c == 'M' || c == 'm').parse::<f64>().unwrap_or(0.0) as u64 * 1024
+                rss_str
+                    .trim_end_matches(['M', 'm'])
+                    .parse::<f64>()
+                    .unwrap_or(0.0) as u64
+                    * 1024
             } else if rss_str.ends_with('K') || rss_str.ends_with('k') {
-                rss_str.trim_end_matches(|c| c == 'K' || c == 'k').parse().unwrap_or(0)
+                rss_str.trim_end_matches(['K', 'k']).parse().unwrap_or(0)
             } else if rss_str.ends_with('G') || rss_str.ends_with('g') {
-                rss_str.trim_end_matches(|c| c == 'G' || c == 'g').parse::<f64>().unwrap_or(0.0) as u64 * 1024 * 1024
+                rss_str
+                    .trim_end_matches(['G', 'g'])
+                    .parse::<f64>()
+                    .unwrap_or(0.0) as u64
+                    * 1024
+                    * 1024
             } else {
                 rss_str.parse().unwrap_or(0)
             };
@@ -189,7 +217,8 @@ impl ProcessStatusParser {
 
             let package = extract_package(&args);
             let is_zombie = state == ProcessState::Zombie;
-            let is_hog_candidate = state == ProcessState::Running && cpu_percent >= HOG_CPU_THRESHOLD;
+            let is_hog_candidate =
+                state == ProcessState::Running && cpu_percent >= HOG_CPU_THRESHOLD;
 
             if is_zombie {
                 zombie_count += 1;
@@ -214,7 +243,11 @@ impl ProcessStatusParser {
             });
         }
 
-        rows.sort_by(|a, b| b.cpu_percent.partial_cmp(&a.cpu_percent).unwrap_or(std::cmp::Ordering::Equal));
+        rows.sort_by(|a, b| {
+            b.cpu_percent
+                .partial_cmp(&a.cpu_percent)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         let mut mem_available_mb = 0;
         let mut swap_free_mb = 0;
@@ -226,17 +259,29 @@ impl ProcessStatusParser {
         for line in mem_str.lines() {
             let line = line.trim();
             if let Some(v) = line.strip_prefix("MemAvailable:") {
-                if let Some(kb) = parse_kb(v) { mem_available_mb = kb / 1024; }
+                if let Some(kb) = parse_kb(v) {
+                    mem_available_mb = kb / 1024;
+                }
             } else if let Some(v) = line.strip_prefix("MemFree:") {
-                if let Some(kb) = parse_kb(v) { mem_free = kb / 1024; }
+                if let Some(kb) = parse_kb(v) {
+                    mem_free = kb / 1024;
+                }
             } else if let Some(v) = line.strip_prefix("Buffers:") {
-                if let Some(kb) = parse_kb(v) { buffers = kb / 1024; }
+                if let Some(kb) = parse_kb(v) {
+                    buffers = kb / 1024;
+                }
             } else if let Some(v) = line.strip_prefix("Cached:") {
-                if let Some(kb) = parse_kb(v) { cached = kb / 1024; }
+                if let Some(kb) = parse_kb(v) {
+                    cached = kb / 1024;
+                }
             } else if let Some(v) = line.strip_prefix("SwapFree:") {
-                if let Some(kb) = parse_kb(v) { swap_free_mb = kb / 1024; }
+                if let Some(kb) = parse_kb(v) {
+                    swap_free_mb = kb / 1024;
+                }
             } else if let Some(v) = line.strip_prefix("SwapTotal:") {
-                if let Some(kb) = parse_kb(v) { swap_total_mb = kb / 1024; }
+                if let Some(kb) = parse_kb(v) {
+                    swap_total_mb = kb / 1024;
+                }
             }
         }
 
@@ -248,17 +293,24 @@ impl ProcessStatusParser {
         if let Some(line) = stat_str.lines().find(|l| l.starts_with("cpu ")) {
             let tokens: Vec<&str> = line.split_whitespace().collect();
             if tokens.len() >= 8 {
-                let user: u64 = tokens[1].parse().unwrap_or(0) + tokens[2].parse::<u64>().unwrap_or(0);
-                let sys: u64 = tokens[3].parse().unwrap_or(0) + tokens[6].parse::<u64>().unwrap_or(0) + tokens[7].parse::<u64>().unwrap_or(0);
+                let user: u64 =
+                    tokens[1].parse().unwrap_or(0) + tokens[2].parse::<u64>().unwrap_or(0);
+                let sys: u64 = tokens[3].parse().unwrap_or(0)
+                    + tokens[6].parse::<u64>().unwrap_or(0)
+                    + tokens[7].parse::<u64>().unwrap_or(0);
                 let idle: u64 = tokens[4].parse().unwrap_or(0);
                 let io: u64 = tokens[5].parse().unwrap_or(0);
                 let steal: u64 = tokens.get(8).and_then(|s| s.parse().ok()).unwrap_or(0);
                 let guest: u64 = tokens.get(9).and_then(|s| s.parse().ok()).unwrap_or(0);
                 let guest_nice: u64 = tokens.get(10).and_then(|s| s.parse().ok()).unwrap_or(0);
                 let total = user + sys + idle + io + steal + guest + guest_nice;
-                
+
                 raw_stat = Some(crate::ipc::streams::SystemStatsRaw {
-                    user, sys, io, idle, total,
+                    user,
+                    sys,
+                    io,
+                    idle,
+                    total,
                 });
             }
         }
@@ -292,11 +344,19 @@ fn extract_package(args: &str) -> Option<String> {
     }
     // Common pattern: package name appears as-is for Android apps
     let first_token = args.split_whitespace().next().unwrap_or(args);
-    if first_token.contains('.') && first_token.chars().next().map(|c| c.is_alphabetic()).unwrap_or(false) {
+    if first_token.contains('.')
+        && first_token
+            .chars()
+            .next()
+            .map(|c| c.is_alphabetic())
+            .unwrap_or(false)
+    {
         // Strip ":subprocess" suffix Android adds (e.g. "com.app:remote")
         let pkg = first_token.split(':').next().unwrap_or(first_token);
         // Validate java-package-like form
-        if pkg.split('.').all(|seg| !seg.is_empty() && seg.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+        if pkg.split('.').all(|seg| {
+            !seg.is_empty() && seg.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        }) {
             return Some(pkg.to_string());
         }
     }

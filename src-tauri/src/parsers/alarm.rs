@@ -62,7 +62,10 @@ impl Parser for AlarmParser {
                     (state.target.clone(), state.owner.clone(), state.kind)
                 {
                     let entry = by_owner.entry(owner.clone()).or_insert(AlarmAggregate {
-                        target, owner, kind, wake_count: 0,
+                        target,
+                        owner,
+                        kind,
+                        wake_count: 0,
                     });
                     entry.wake_count = entry.wake_count.saturating_add(1);
                 }
@@ -77,8 +80,10 @@ impl Parser for AlarmParser {
                 if let Some(caps) = WAKEUPS_LINE.captures(line) {
                     let n: u32 = caps["wakeups"].parse().unwrap_or(0);
                     let entry = by_owner.entry(pkg.clone()).or_insert(AlarmAggregate {
-                        target: pkg.clone(), owner: pkg.clone(),
-                        kind: AlarmKind::WakeupRtc, wake_count: 0,
+                        target: pkg.clone(),
+                        owner: pkg.clone(),
+                        kind: AlarmKind::WakeupRtc,
+                        wake_count: 0,
                     });
                     entry.wake_count = entry.wake_count.max(n);
                     state.current_stats_pkg = None;
@@ -95,7 +100,7 @@ impl Parser for AlarmParser {
                 wake_count: a.wake_count,
             })
             .collect();
-        out.sort_by(|a, b| b.wake_count.cmp(&a.wake_count));
+        out.sort_by_key(|b| std::cmp::Reverse(b.wake_count));
         Ok(out)
     }
 }
@@ -145,7 +150,9 @@ Statistics over last 24h for com.example.spammer:
         let parser = AlarmParser;
         let out = parser.parse(SAMPLE).expect("parse ok");
         assert!(!out.is_empty());
-        let spam = out.iter().find(|a| a.triggering_package.as_str() == "com.example.spammer");
+        let spam = out
+            .iter()
+            .find(|a| a.triggering_package.as_str() == "com.example.spammer");
         assert!(spam.is_some());
         assert_eq!(spam.unwrap().wake_count, 150);
     }

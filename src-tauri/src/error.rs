@@ -31,16 +31,16 @@ pub enum Error {
     MissingCapability(String),
 
     #[error("could not parse `{parser_name}` output: {reason}")]
-    Parse { parser_name: &'static str, reason: String },
+    Parse {
+        parser_name: &'static str,
+        reason: String,
+    },
 
     #[error("snapshot `{0}` not found")]
     SnapshotNotFound(String),
 
     #[error("snapshot was taken under SDK {snapshot_sdk} but device is now SDK {device_sdk}; rollback aborted to avoid bootloop risk")]
-    SnapshotIncompatible {
-        snapshot_sdk: u32,
-        device_sdk: u32,
-    },
+    SnapshotIncompatible { snapshot_sdk: u32, device_sdk: u32 },
 
     #[error("integrity check failed for exported script `{path}`")]
     IntegrityViolation { path: String },

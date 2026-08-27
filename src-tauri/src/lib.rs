@@ -13,6 +13,11 @@
 //! - `state`       : shared `AppState` held by Tauri
 //! - `error`       : crate-wide `Error` and `Result` types
 
+// Cosmetic rustdoc nit: a few module docs use marker-aligned hanging indents in
+// their lists. That alignment is intentional and readable, so we allow the lint
+// crate-wide rather than de-indenting every continuation line.
+#![allow(clippy::doc_overindented_list_items)]
+
 pub mod adb;
 pub mod error;
 pub mod export;
@@ -120,6 +125,8 @@ pub fn run() {
             ipc::commands::get_doze_state,
             ipc::commands::set_doze_whitelist,
             ipc::commands::set_force_doze,
+            ipc::commands::list_app_components,
+            ipc::commands::set_component_enabled,
             ipc::commands::simulate_unplug,
             ipc::commands::get_art_status_batch,
             ipc::commands::clear_temp_files,
@@ -134,7 +141,6 @@ pub fn run() {
             ipc::commands::uninstall_package,
             ipc::commands::compile_all_apps,
             ipc::commands::disable_ram_plus,
-            ipc::commands::force_refresh_rate,
             ipc::commands::set_heads_up_notifications,
             ipc::commands::set_hotword_detection,
             ipc::commands::set_activity_logging,

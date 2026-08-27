@@ -175,7 +175,7 @@ impl<'a> ProfileBuilder<'a> {
                             package: pkg.name.clone(),
                         });
                         summary.bloatware_disabled += 1;
-                    } else if !pkg.is_system || (pkg.is_system && verdict.tier == RiskTier::Elevated) {
+                    } else if !pkg.is_system || verdict.tier == RiskTier::Elevated {
                         // EVERY user app and every Elevated system app → Restricted + revoke
                         actions.push(OptimizationAction::SetStandbyBucket {
                             package: pkg.name.clone(),

@@ -25,7 +25,10 @@ pub struct Executor<'a> {
 }
 
 impl<'a> Executor<'a> {
-    pub async fn apply_batch(&self, actions: Vec<OptimizationAction>) -> Result<OptimizationReport> {
+    pub async fn apply_batch(
+        &self,
+        actions: Vec<OptimizationAction>,
+    ) -> Result<OptimizationReport> {
         // 1. Safety gate
         for action in &actions {
             action.validate()?;
@@ -53,7 +56,10 @@ impl<'a> Executor<'a> {
             }
         }
 
-        Ok(OptimizationReport { snapshot_id, outcomes })
+        Ok(OptimizationReport {
+            snapshot_id,
+            outcomes,
+        })
     }
 
     fn guard_action(&self, action: &OptimizationAction) -> Result<()> {
@@ -64,13 +70,13 @@ impl<'a> Executor<'a> {
                 .find(|p| &p.name == pkg)
                 .ok_or_else(|| Error::other(format!("package {} not installed", pkg)))?;
             let verdict: PackageVerdict = classify(installed, self.manifest);
-            
+
             // Allow safe maintenance operations on critical apps
             let is_safe_operation = matches!(
                 action,
-                OptimizationAction::ClearAppCache { .. } |
-                OptimizationAction::CompilePackage { .. } |
-                OptimizationAction::ResetCompilation { .. }
+                OptimizationAction::ClearAppCache { .. }
+                    | OptimizationAction::CompilePackage { .. }
+                    | OptimizationAction::ResetCompilation { .. }
             );
 
             if verdict.tier == RiskTier::Critical && !is_safe_operation {
@@ -81,10 +87,11 @@ impl<'a> Executor<'a> {
         let cap_ok = match action {
             OptimizationAction::SetStandbyBucket { .. } => self.capabilities.am_set_standby_bucket,
             OptimizationAction::SetAppOp { .. } => self.capabilities.appops_set,
-            OptimizationAction::DisablePackage { .. } | OptimizationAction::EnablePackage { .. } => {
-                self.capabilities.pm_disable_user
+            OptimizationAction::DisablePackage { .. }
+            | OptimizationAction::EnablePackage { .. } => self.capabilities.pm_disable_user,
+            OptimizationAction::SetPhantomProcessLimit { .. } => {
+                self.capabilities.device_config_put
             }
-            OptimizationAction::SetPhantomProcessLimit { .. } => self.capabilities.device_config_put,
             _ => true,
         };
         if !cap_ok {
@@ -115,33 +122,51 @@ impl<'a> Executor<'a> {
         use crate::parsers::AppOpState;
 
         let identity = self.client.build_identity(self.serial).await?;
-        let mut appops_by_package: Vec<(PackageName, Vec<AppOpState>)> = Vec::with_capacity(packages.len());
+        let mut appops_by_package: Vec<(PackageName, Vec<AppOpState>)> =
+            Vec::with_capacity(packages.len());
         let mut standby_by_package: Vec<(PackageName, i32)> = Vec::with_capacity(packages.len());
 
         for pkg in packages {
             if self.capabilities.appops_get {
-                if let Ok(raw) = self.client.invoker.shell(
-                    self.serial,
-                    &format!("cmd appops get {}", pkg),
-                    Duration::from_secs(8),
-                ).await {
-                    let parser = AppOpsParser { package: pkg.clone() };
+                if let Ok(raw) = self
+                    .client
+                    .invoker
+                    .shell(
+                        self.serial,
+                        &format!("cmd appops get {}", pkg),
+                        Duration::from_secs(8),
+                    )
+                    .await
+                {
+                    let parser = AppOpsParser {
+                        package: pkg.clone(),
+                    };
                     if let Ok(ops) = parser.parse(&raw) {
                         appops_by_package.push((pkg.clone(), ops));
                     }
                 }
             }
-            if let Ok(raw) = self.client.invoker.shell(
-                self.serial,
-                &format!("am get-standby-bucket {}", pkg),
-                Duration::from_secs(5),
-            ).await {
+            if let Ok(raw) = self
+                .client
+                .invoker
+                .shell(
+                    self.serial,
+                    &format!("am get-standby-bucket {}", pkg),
+                    Duration::from_secs(5),
+                )
+                .await
+            {
                 if let Ok(n) = raw.trim().parse::<i32>() {
                     standby_by_package.push((pkg.clone(), n));
                 }
             }
         }
 
-        Ok(StoredSnapshot::new(self.serial.clone(), identity, appops_by_package, standby_by_package))
+        Ok(StoredSnapshot::new(
+            self.serial.clone(),
+            identity,
+            appops_by_package,
+            standby_by_package,
+        ))
     }
 }

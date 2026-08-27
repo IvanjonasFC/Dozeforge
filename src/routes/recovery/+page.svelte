@@ -3,7 +3,7 @@
   import { deviceStore } from '$stores/device.svelte';
   import { api, DozeForgeError } from '$tauri/api';
   import { i18n } from '$stores/i18n.svelte';
-  import { cache, TTL } from '$stores/cache.svelte';
+  import { cache, TTL } from '$stores/adb';
 
   let busy = $state(false);
   let msg = $state<string | null>(null);

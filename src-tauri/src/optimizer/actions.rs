@@ -8,67 +8,133 @@ use crate::parsers::{AppOpMode, PackageName, StandbyBucket};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum OptimizationAction {
-    SetStandbyBucket { package: PackageName, bucket: StandbyBucket },
-    SetAppOp { package: PackageName, op: String, mode: AppOpMode },
-    KillPackage { package: PackageName },
-    DisablePackage { package: PackageName },
-    EnablePackage { package: PackageName },
-    RemoveDozeWhitelist { package: PackageName },
-    AddDozeWhitelist { package: PackageName },
-    SetPhantomProcessLimit { value: u32 },
+    SetStandbyBucket {
+        package: PackageName,
+        bucket: StandbyBucket,
+    },
+    SetAppOp {
+        package: PackageName,
+        op: String,
+        mode: AppOpMode,
+    },
+    KillPackage {
+        package: PackageName,
+    },
+    DisablePackage {
+        package: PackageName,
+    },
+    EnablePackage {
+        package: PackageName,
+    },
+    RemoveDozeWhitelist {
+        package: PackageName,
+    },
+    AddDozeWhitelist {
+        package: PackageName,
+    },
+    SetPhantomProcessLimit {
+        value: u32,
+    },
     /// Sets the system-wide Private DNS (DNS-over-TLS).
-    SetPrivateDns { mode: PrivateDnsMode, hostname: Option<String> },
+    SetPrivateDns {
+        mode: PrivateDnsMode,
+        hostname: Option<String>,
+    },
     /// Clears the cache directory of a single app. Data is preserved.
-    ClearAppCache { package: PackageName },
+    ClearAppCache {
+        package: PackageName,
+    },
     /// Asks PackageManager to trim system caches until at least `target_free_bytes`
     /// of free space is available on /data.
-    TrimSystemCaches { target_free_bytes: u64 },
+    TrimSystemCaches {
+        target_free_bytes: u64,
+    },
     /// Triggers the background dexopt job. WARNING: 30-45min of high CPU load,
     /// significant thermal pressure. Must only be invoked with a confirmed user gesture.
     RunBgDexopt,
     /// Sets the minimum refresh rate for the display (`settings put system min_refresh_rate`).
-    SetMinRefreshRate { rate: f32 },
+    SetMinRefreshRate {
+        rate: f32,
+    },
     /// Sets the peak refresh rate (`settings put system peak_refresh_rate`).
-    SetPeakRefreshRate { rate: f32 },
+    SetPeakRefreshRate {
+        rate: f32,
+    },
     /// Toggles Bluetooth Absolute Volume (`setprop persist.bluetooth.disableabsolutevolume`).
     /// `disabled=true` decouples Android volume from headset firmware - required for high-fidelity DACs.
-    SetBluetoothAbsoluteVolume { disabled: bool },
+    SetBluetoothAbsoluteVolume {
+        disabled: bool,
+    },
     /// Forces mono audio output (`settings put system master_mono`).
     /// Accessibility feature; reversible.
-    SetMasterMono { enabled: bool },
+    SetMasterMono {
+        enabled: bool,
+    },
     /// Toggles spatial / head-tracked audio on supported headsets
     /// (`settings put secure spatial_audio_enabled`).
-    SetSpatialAudio { enabled: bool },
+    SetSpatialAudio {
+        enabled: bool,
+    },
     /// Pins the AVRCP profile version used over Bluetooth
     /// (`setprop persist.bluetooth.avrcpversion`). Accepted: avrcp13/14/15/16.
     /// Effective after re-pairing the headset.
-    SetAvrcpVersion { version: String },
+    SetAvrcpVersion {
+        version: String,
+    },
     /// Disables/enables the phantom-process tracker entirely (Android 12+).
-    SetPhantomMonitor { enabled: bool },
+    SetPhantomMonitor {
+        enabled: bool,
+    },
     /// Captive portal pinging (`connectivitycheck.gstatic.com`).
-    SetCaptivePortalMode { disabled: bool },
+    SetCaptivePortalMode {
+        disabled: bool,
+    },
     /// Compiles a package AOT with a given mode.
-    CompilePackage { package: PackageName, mode: String },
+    CompilePackage {
+        package: PackageName,
+        mode: String,
+    },
     /// Resets the AOT compilation cache for a package.
-    ResetCompilation { package: PackageName },
+    ResetCompilation {
+        package: PackageName,
+    },
     /// Sets animation scales (0.0 to 1.0).
-    SetAnimationScales { scale: f32 },
+    SetAnimationScales {
+        scale: f32,
+    },
     /// Injects strict Doze constants to `device_idle_constants` if enabled, or deletes them if false.
-    SetAggressiveDoze { enabled: bool },
+    SetAggressiveDoze {
+        enabled: bool,
+    },
     /// Controls background scanning for Wi-Fi and Bluetooth.
-    SetBackgroundScan { wifi: bool, ble: bool },
+    SetBackgroundScan {
+        wifi: bool,
+        ble: bool,
+    },
     /// Enables or disables global background data restriction (Data Saver).
-    SetDataSaver { enabled: bool },
+    SetDataSaver {
+        enabled: bool,
+    },
     /// Hibernates (freezes) an app natively on Android 12+.
-    HibernatePackage { package: PackageName, hibernate: bool },
+    HibernatePackage {
+        package: PackageName,
+        hibernate: bool,
+    },
     /// Sets the game mode for a package (1=Standard, 2=Performance, 3=Battery).
-    SetGameMode { package: PackageName, mode: u8 },
+    SetGameMode {
+        package: PackageName,
+        mode: u8,
+    },
     /// Sets the maximum number of background processes. None = standard.
-    SetBackgroundProcessLimit { limit: Option<u32> },
+    SetBackgroundProcessLimit {
+        limit: Option<u32>,
+    },
     /// A raw command run from the in-app ADB console. NOT executed through the
     /// optimizer pipeline — this variant exists purely so console activity can
     /// be recorded in the same audit log for traceability.
-    RawShell { command: String },
+    RawShell {
+        command: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -97,7 +163,9 @@ impl OptimizationAction {
             Self::KillPackage { package } => format!("am kill {}", package),
             Self::DisablePackage { package } => format!("pm disable-user --user 0 {}", package),
             Self::EnablePackage { package } => format!("pm enable {}", package),
-            Self::RemoveDozeWhitelist { package } => format!("cmd deviceidle whitelist -{}", package),
+            Self::RemoveDozeWhitelist { package } => {
+                format!("cmd deviceidle whitelist -{}", package)
+            }
             Self::AddDozeWhitelist { package } => format!("cmd deviceidle whitelist +{}", package),
             Self::SetPhantomProcessLimit { value } => format!(
                 "device_config put activity_manager max_phantom_processes {}",
@@ -123,8 +191,12 @@ impl OptimizationAction {
                 format!("pm trim-caches {}", target_free_bytes)
             }
             Self::RunBgDexopt => "cmd package bg-dexopt-job".to_string(),
-            Self::SetMinRefreshRate { rate } => format!("settings put system min_refresh_rate {}", rate),
-            Self::SetPeakRefreshRate { rate } => format!("settings put system peak_refresh_rate {}", rate),
+            Self::SetMinRefreshRate { rate } => {
+                format!("settings put system min_refresh_rate {}", rate)
+            }
+            Self::SetPeakRefreshRate { rate } => {
+                format!("settings put system peak_refresh_rate {}", rate)
+            }
             Self::SetBluetoothAbsoluteVolume { disabled } => format!(
                 "setprop persist.bluetooth.disableabsolutevolume {}",
                 if *disabled { "1" } else { "0" }
@@ -137,9 +209,9 @@ impl OptimizationAction {
                 "settings put secure spatial_audio_enabled {}",
                 if *enabled { "1" } else { "0" }
             ),
-            Self::SetAvrcpVersion { version } => format!(
-                "setprop persist.bluetooth.avrcpversion {}", version
-            ),
+            Self::SetAvrcpVersion { version } => {
+                format!("setprop persist.bluetooth.avrcpversion {}", version)
+            }
             Self::SetPhantomMonitor { enabled } => format!(
                 "settings put global settings_enable_monitor_phantom_procs {}",
                 if *enabled { "true" } else { "false" }
@@ -148,12 +220,12 @@ impl OptimizationAction {
                 "settings put global captive_portal_mode {}",
                 if *disabled { "0" } else { "1" }
             ),
-            Self::CompilePackage { package, mode } => format!(
-                "cmd package compile -m {} -f {}", mode, package
-            ),
-            Self::ResetCompilation { package } => format!(
-                "cmd package compile --reset {}", package
-            ),
+            Self::CompilePackage { package, mode } => {
+                format!("cmd package compile -m {} -f {}", mode, package)
+            }
+            Self::ResetCompilation { package } => {
+                format!("cmd package compile --reset {}", package)
+            }
             Self::SetAnimationScales { scale } => format!(
                 "settings put global window_animation_scale {0}; \
                  settings put global transition_animation_scale {0}; \
@@ -182,10 +254,9 @@ impl OptimizationAction {
                 package,
                 if *hibernate { "true" } else { "false" }
             ),
-            Self::SetGameMode { package, mode } => format!(
-                "cmd game mode --mode {} {}",
-                mode, package
-            ),
+            Self::SetGameMode { package, mode } => {
+                format!("cmd game mode --mode {} {}", mode, package)
+            }
             Self::SetBackgroundProcessLimit { limit } => {
                 if let Some(l) = limit {
                     format!("settings put global background_process_limit {}", l)
@@ -236,11 +307,11 @@ impl OptimizationAction {
     pub fn shell_timeout(&self) -> std::time::Duration {
         use std::time::Duration;
         match self {
-            Self::RunBgDexopt              => Duration::from_secs(90 * 60),
-            Self::TrimSystemCaches { .. }  => Duration::from_secs(120),
-            Self::ClearAppCache { .. }     => Duration::from_secs(30),
-            Self::CompilePackage { .. }    => Duration::from_secs(300),
-            Self::ResetCompilation { .. }  => Duration::from_secs(30),
+            Self::RunBgDexopt => Duration::from_secs(90 * 60),
+            Self::TrimSystemCaches { .. } => Duration::from_secs(120),
+            Self::ClearAppCache { .. } => Duration::from_secs(30),
+            Self::CompilePackage { .. } => Duration::from_secs(300),
+            Self::ResetCompilation { .. } => Duration::from_secs(30),
             _ => Duration::from_secs(15),
         }
     }
@@ -249,31 +320,61 @@ impl OptimizationAction {
     pub fn validate(&self) -> crate::error::Result<()> {
         if let Some(pkg) = self.target_package() {
             if !pkg.is_valid() {
-                return Err(crate::error::Error::other(format!("Invalid package name format: {}", pkg)));
+                return Err(crate::error::Error::other(format!(
+                    "Invalid package name format: {}",
+                    pkg
+                )));
             }
         }
         match self {
-            Self::SetPrivateDns { hostname: Some(host), .. } => {
-                if host.is_empty() || host.len() > 255 || !host.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
-                    return Err(crate::error::Error::other(format!("Invalid DNS hostname: {}", host)));
-                }
+            Self::SetPrivateDns {
+                hostname: Some(host),
+                ..
+            } if (host.is_empty()
+                || host.len() > 255
+                || !host
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')) =>
+            {
+                return Err(crate::error::Error::other(format!(
+                    "Invalid DNS hostname: {}",
+                    host
+                )));
             }
             Self::CompilePackage { mode, .. } => {
-                let valid_modes = ["speed", "speed-profile", "everything", "verify", "quicken", "extract", "space"];
+                let valid_modes = [
+                    "speed",
+                    "speed-profile",
+                    "everything",
+                    "verify",
+                    "quicken",
+                    "extract",
+                    "space",
+                ];
                 if !valid_modes.contains(&mode.as_str()) {
-                    return Err(crate::error::Error::other(format!("Invalid compilation mode: {}", mode)));
+                    return Err(crate::error::Error::other(format!(
+                        "Invalid compilation mode: {}",
+                        mode
+                    )));
                 }
             }
             Self::SetAvrcpVersion { version } => {
                 let valid_versions = ["1.3", "1.4", "1.5", "1.6"];
                 if !valid_versions.contains(&version.as_str()) {
-                    return Err(crate::error::Error::other(format!("Invalid AVRCP version: {}", version)));
+                    return Err(crate::error::Error::other(format!(
+                        "Invalid AVRCP version: {}",
+                        version
+                    )));
                 }
             }
-            Self::SetAppOp { op, .. } => {
-                if op.is_empty() || !op.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-                    return Err(crate::error::Error::other(format!("Invalid AppOp code: {}", op)));
-                }
+            Self::SetAppOp { op, .. }
+                if (op.is_empty()
+                    || !op.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) =>
+            {
+                return Err(crate::error::Error::other(format!(
+                    "Invalid AppOp code: {}",
+                    op
+                )));
             }
             _ => {}
         }

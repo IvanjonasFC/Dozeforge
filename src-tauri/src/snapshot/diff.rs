@@ -63,16 +63,27 @@ pub fn diff(old: &StoredSnapshot, new: &StoredSnapshot) -> SnapshotDiff {
     for (pkg, &new_b) in &new_standby {
         let old_b = old_standby.get(pkg).copied();
         if old_b != Some(new_b) {
-            standby_changes.push(StandbyChange { package: pkg.clone(), from: old_b, to: Some(new_b) });
+            standby_changes.push(StandbyChange {
+                package: pkg.clone(),
+                from: old_b,
+                to: Some(new_b),
+            });
         }
     }
     for (pkg, &old_b) in &old_standby {
         if !new_standby.contains_key(pkg) {
-            standby_changes.push(StandbyChange { package: pkg.clone(), from: Some(old_b), to: None });
+            standby_changes.push(StandbyChange {
+                package: pkg.clone(),
+                from: Some(old_b),
+                to: None,
+            });
         }
     }
 
-    SnapshotDiff { appop_changes, standby_changes }
+    SnapshotDiff {
+        appop_changes,
+        standby_changes,
+    }
 }
 
 fn flatten_appops(snap: &StoredSnapshot) -> HashMap<(PackageName, String), AppOpMode> {

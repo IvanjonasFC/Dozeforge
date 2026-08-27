@@ -30,19 +30,29 @@ pub struct AdbInvoker {
 }
 
 impl AdbInvoker {
-    pub fn new(adb_path: PathBuf) -> Self { 
-        Self { 
+    pub fn new(adb_path: PathBuf) -> Self {
+        Self {
             adb_path,
             semaphore: Arc::new(Semaphore::new(5)),
-        } 
+        }
     }
 
-    pub async fn shell(&self, serial: &DeviceSerial, cmd: &str, deadline: Duration) -> Result<String> {
-        self.exec(&["-s", serial.as_str(), "shell", cmd], deadline).await
+    pub async fn shell(
+        &self,
+        serial: &DeviceSerial,
+        cmd: &str,
+        deadline: Duration,
+    ) -> Result<String> {
+        self.exec(&["-s", serial.as_str(), "shell", cmd], deadline)
+            .await
     }
 
     pub async fn exec(&self, args: &[&str], deadline: Duration) -> Result<String> {
-        let _permit = self.semaphore.acquire().await.unwrap();
+        let _permit = self
+            .semaphore
+            .acquire()
+            .await
+            .expect("adb semaphore is never closed");
         debug!(target: "dozeforge::adb", ?args, "executing adb");
 
         let fut = async {
@@ -92,7 +102,12 @@ impl AdbInvoker {
         last
     }
 
-    pub async fn shell_silent(&self, serial: &DeviceSerial, cmd: &str, deadline: Duration) -> Result<()> {
+    pub async fn shell_silent(
+        &self,
+        serial: &DeviceSerial,
+        cmd: &str,
+        deadline: Duration,
+    ) -> Result<()> {
         self.shell(serial, cmd, deadline).await.map(|_| ())
     }
 }

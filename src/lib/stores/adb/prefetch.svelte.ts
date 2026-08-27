@@ -30,8 +30,12 @@ export function warmCache(serial: string): void {
 }
 
 async function run(serial: string): Promise<void> {
-  // Ordered lightest → heaviest. Heavy dumpsys (per-app drain, batterystats
-  // health) go last so the common tabs warm first.
+  // Ordered lightest → heaviest, common tabs first. NOTE: the two heaviest
+  // battery dumps — batteryHealth(force) and batteryPerApp, each a full
+  // `dumpsys batterystats --charged` — are deliberately NOT warmed here. They
+  // contended with the Sleep page's own (uncached) `--charged` fetch for kernel
+  // wakelocks and with the 5s battery heartbeat, which could leave that section
+  // empty. Both load on demand when their tab is opened instead.
   const tasks: Array<[string, number, () => Promise<unknown>]> = [
     ['overview:' + serial, TTL.short, () => api.overviewSnapshot(serial)],
     ['privacy:' + serial, TTL.medium, () => api.getPrivacyState(serial)],
@@ -43,8 +47,6 @@ async function run(serial: string): Promise<void> {
     ['miscat:' + serial, TTL.medium, () => api.miscategorizedApps(serial)],
     ['bloat:' + serial, TTL.long, () => api.bloatwareRecommendations(serial)],
     ['dangerous_perms:' + serial, TTL.medium, () => api.getDangerousPermissions(serial)],
-    ['health:' + serial, TTL.short, () => api.batteryHealth(serial, true)],
-    ['drain:' + serial, TTL.medium, () => api.batteryPerApp(serial)], // heaviest — last
   ];
 
   try {

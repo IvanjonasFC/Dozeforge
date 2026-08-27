@@ -1,31 +1,32 @@
 //! Version-aware parsers for `dumpsys` and related ADB shell commands.
 
 pub mod alarm;
+pub mod app_components;
 pub mod app_labels;
 pub mod appops;
-pub mod batterystats;
 pub mod battery_drain;
 pub mod battery_sysfs;
+pub mod batterystats;
 pub mod cpuinfo;
 pub mod deviceidle;
-pub mod display_settings;
 pub mod diskstats;
+pub mod display_settings;
+pub mod io_stats;
 pub mod jobscheduler;
 pub mod kernel_wakelocks;
+pub mod meminfo;
 pub mod package_sizes;
 pub mod packages;
 pub mod performance_settings;
 pub mod power;
-pub mod private_dns;
 pub mod privacy_ops;
+pub mod private_dns;
 pub mod process_status;
 pub mod sensorservice;
 pub mod sleep_timeline;
 pub mod standby;
 pub mod system_settings;
 pub mod usage_stats;
-pub mod meminfo;
-pub mod io_stats;
 
 pub use appops::AppOpsParser;
 
@@ -43,13 +44,17 @@ pub trait Parser {
 pub struct PackageName(pub String);
 
 impl PackageName {
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 
     pub fn is_valid(&self) -> bool {
         if self.0.is_empty() || self.0.len() > 255 {
             return false;
         }
-        self.0.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        self.0
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
     }
 }
 
@@ -60,7 +65,9 @@ impl std::fmt::Display for PackageName {
 }
 
 impl From<&str> for PackageName {
-    fn from(value: &str) -> Self { Self(value.to_string()) }
+    fn from(value: &str) -> Self {
+        Self(value.to_string())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
