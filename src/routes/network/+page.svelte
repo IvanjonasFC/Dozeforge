@@ -307,12 +307,12 @@
   .page-head p { margin: 0; max-width: 540px; }
   .two-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1rem; }
   .card-column { display: flex; flex-direction: column; gap: 1rem; }
-  .success { padding: 0.65rem 1rem; background: rgba(16, 185, 129, 0.1); border-left: 3px solid var(--good); border-radius: var(--radius); color: var(--good); }
+  .success { padding: 0.65rem 1rem; background: color-mix(in srgb, var(--good) 14%, transparent); border-left: 3px solid var(--good); border-radius: var(--radius); color: var(--good); }
   .dns-current { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--bg-3); font-size: var(--font-size-xs); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 7px; background: var(--bg-3); border: 1px solid var(--hairline, rgba(255,255,255,.06)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); font-size: var(--font-size-xs); }
   .pill[data-mode="off"], .pill[data-state="on"] { color: var(--bad); }
   .pill[data-mode="opportunistic"] { color: var(--fg-2); }
-  .pill[data-mode="hostname"], .pill[data-state="off"] { color: var(--good); background: rgba(16, 185, 129, 0.1); }
+  .pill[data-mode="hostname"], .pill[data-state="off"] { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
   .form-grid { display: grid; gap: 1rem; }
   .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: var(--font-size-sm); color: var(--fg-2); }
   .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-top: 0.85rem; }

@@ -515,4 +515,13 @@
     color: var(--fg-0); line-height: 1.05;
   }
   .card-detail { font-size: var(--font-size-sm); color: var(--fg-2); margin-top: 0.45rem; }
+
+  /* BRAND KIT — morph en todas las cards del dashboard */
+  .card, .hero-card, .action-card {
+    transition: background .45s cubic-bezier(.075,.82,.165,1), border-color .45s cubic-bezier(.075,.82,.165,1), border-radius .5s cubic-bezier(.075,.82,.165,1), transform .5s cubic-bezier(.075,.82,.165,1);
+    will-change: transform, border-radius;
+  }
+  .card:hover, .hero-card:hover, .action-card:hover {
+    border-top-left-radius: 34px; border-bottom-right-radius: 34px; transform: scale(1.02);
+  }
 </style>

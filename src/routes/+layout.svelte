@@ -12,6 +12,12 @@
   import CommandPalette from '$components/CommandPalette.svelte';
   import AppDetailsModal from '$components/AppDetailsModal.svelte';
   import Toaster from '$components/Toaster.svelte';
+  import { open as openExternal } from '@tauri-apps/plugin-shell';
+
+  // Enlaces de marca (abren en el navegador del sistema, no en el webview).
+  const PORTFOLIO_URL = 'https://ivanjonasfc.dev';
+  const GITHUB_URL = 'https://github.com/IvanjonasFC';
+  function openLink(url: string) { openExternal(url).catch(() => { try { window.open(url, '_blank'); } catch { /* ignore */ } }); }
 
   let { children } = $props();
 
@@ -223,7 +229,7 @@
           title={i18n.t('Toggle light / dark theme')}
           aria-label="Toggle theme"
         >
-          {#if themeStore.theme === 'light'}
+          {#if themeStore.theme !== 'light'}
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="5" fill="currentColor"/>
               <path class="rays" d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
@@ -241,6 +247,24 @@
         >
           {i18n.lang === 'es' ? 'ES' : 'EN'}
         </button>
+        <a
+          class="icon-btn"
+          href={PORTFOLIO_URL}
+          onclick={(e) => { e.preventDefault(); openLink(PORTFOLIO_URL); }}
+          title={i18n.t('Portfolio')}
+          aria-label="Portfolio"
+        >
+          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg>
+        </a>
+        <a
+          class="icon-btn"
+          href={GITHUB_URL}
+          onclick={(e) => { e.preventDefault(); openLink(GITHUB_URL); }}
+          title="GitHub"
+          aria-label="GitHub"
+        >
+          <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z"/></svg>
+        </a>
       </div>
 
       <div class="win-controls">
@@ -314,18 +338,17 @@
   .disclaimer-box p.warn { color: var(--warn); }
   .disclaimer-box .primary { width: 100%; margin-top: 0.5rem; }
 
-  .app {
+    .app {
     display: flex;
     height: 100vh;
     overflow: hidden;
-    /* Shared atmosphere for the whole shell: orange glow + faint 32px grid. */
-    background-color: var(--bg-0);
+    position: relative;
+    z-index: 1;
+    background-color: transparent;
     background-image:
-      radial-gradient(circle at 18% -6%, var(--glow-1), transparent 40%),
-      radial-gradient(circle at 100% 0%, var(--glow-2), transparent 44%),
       linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
       linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+    background-size: 32px 32px, 32px 32px;
   }
 
   /* ─── Sidebar ─────────────────────────────────────── */
@@ -431,7 +454,7 @@
 
   .app.collapsed .nav { padding: 0.35rem 0.5rem 1rem; align-items: center; }
   .app.collapsed .nav-item { justify-content: center; padding: 0.55rem; width: 42px; }
-  .app.collapsed .nav-item.active::before { left: -0.5rem; }
+  .app.collapsed .nav-item.active::before { display: none; }
 
   .sidebar-foot {
     padding: 0.6rem;
@@ -605,4 +628,32 @@
   .rz-tr { top: 0; right: 0; width: 8px; height: 8px; cursor: nesw-resize; }
   .rz-bl { bottom: 0; left: 0; width: 8px; height: 8px; cursor: nesw-resize; }
   .rz-br { bottom: 0; right: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+
+  /* ─── BRAND KIT (Forge) — rejilla en chrome + vida en nav ─── */
+  .sidebar, .topbar {
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+      var(--glass);
+    background-size: 32px 32px, 32px 32px, auto;
+  }
+  .nav-item { transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+  .nav-icon { transition: transform var(--t-fast), color var(--t-fast); }
+  .nav-item:hover { transform: translateX(2px); }
+  .nav-item:hover .nav-icon { transform: scale(1.18); color: var(--accent); }
+  .app.collapsed .nav-item:hover { transform: none; }
+  .app.collapsed .nav-item:hover .nav-icon { transform: scale(1.22); color: var(--accent); }
+
+  /* ─── BRAND KIT v4 — grid alineado al viewport + iconos con vida ─── */
+  .app { background-attachment: fixed, fixed; }
+  .sidebar, .topbar { background-attachment: fixed, fixed, scroll; }
+  .icon-btn { transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
+  .icon-btn:hover { transform: translateY(-2px) scale(1.08); }
+  .icon-btn:active { transform: translateY(0) scale(.95); }
+  .win-btn { transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+  .win-btn:hover { transform: scale(1.12); }
+  .win-btn:active { transform: scale(.9); }
 </style>
+
+
+
