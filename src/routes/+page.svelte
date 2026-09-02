@@ -524,4 +524,8 @@
   .card:hover, .hero-card:hover, .action-card:hover {
     border-top-left-radius: 34px; border-bottom-right-radius: 34px; transform: scale(1.02);
   }
+
+  /* v3 — hero-card plano y uniforme con el resto de cards */
+  .hero-card { background: var(--bg-1); }
+  .hero-card::before { opacity: .05; }
 </style>

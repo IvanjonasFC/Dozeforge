@@ -492,3 +492,12 @@ button.primary:disabled, button.danger:disabled{ transform:none; box-shadow:none
   --control-bg:rgba(90,60,30,.045); --control-bg-hover:rgba(90,60,30,.07);
   --shadow-sm:0 1px 2px rgba(80,55,25,.06); --shadow-md:0 4px 14px rgba(80,55,25,.10); --shadow-lg:0 14px 36px rgba(80,55,25,.16);
 }
+
+/* ===== TEMA CLARO v3 — tonos uniformes + glow sutil ===== */
+[data-theme="light"]{
+--bg-0:#F4EEE4; --bg-1:#FBF7F0; --bg-2:#EFE8DC; --bg-3:#E6DED0; --bg-4:#D9CFBE;
+  --border:#EAE2D6; --border-strong:#D7CBB9;
+  --glass:linear-gradient(180deg,rgba(249,244,236,.82) 0%,rgba(244,238,228,.66) 100%);
+  --glow-1:rgba(224,130,79,.055); --glow-2:rgba(224,130,79,.028);
+  --card-bg:rgba(252,248,241,.70); --card-bg-hover:rgba(255,255,255,.88);
+}
