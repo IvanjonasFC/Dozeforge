@@ -53,3 +53,5 @@ manifests/local-overrides.json
 /*.dump.txt
 # Script local de subida (helper local, no va al repo)
 /push.bat
+Basura/
+*.bak

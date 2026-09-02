@@ -983,7 +983,7 @@
   .source-note { font-size: var(--font-size-xs); margin: 1rem 0 0; }
   .dns-current { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
   .dns-current .small { font-size: var(--font-size-xs); }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--bg-3); font-size: var(--font-size-xs); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 7px; background: var(--bg-3); border: 1px solid var(--hairline, rgba(255,255,255,.06)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); font-size: var(--font-size-xs); }
   .pill[data-state="off"] { color: var(--good); background: rgba(16, 185, 129, 0.1); }
   .pill[data-state="on"]  { color: var(--fg-2); }
   .form-grid { display: grid; gap: 1rem; }

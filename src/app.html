@@ -9,6 +9,27 @@
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">
+<div class="bg"><div class="bg-blob" id="blob"></div></div>
     <div style="display: contents">%sveltekit.body%</div>
-  </body>
+  <script>
+(function() {
+  const blob = document.getElementById('blob');
+  if (blob) {
+    let _bx = innerWidth * 0.6, _by = innerHeight * 0.4, _bq = false;
+    function paintBlob() {
+      _bq = false;
+      blob.style.transform = 'translate3d(' + _bx + 'px, ' + _by + 'px, 0) translate(-50%, -50%)';
+    }
+    window.addEventListener('pointermove', (e) => {
+      _bx = e.clientX; _by = e.clientY;
+      if (!_bq) { _bq = true; requestAnimationFrame(paintBlob); }
+    }, { passive: true });
+    paintBlob();
+  }
+})();
+</script>
+</body>
 </html>
+
+
+
